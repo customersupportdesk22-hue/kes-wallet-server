@@ -9,9 +9,22 @@ const axios = require('axios');
 const http = require('http');
 const path = require('path');
 const { setupChat } = require('./chat-server');
+const { setupPush } = require('./push');
+const { validateKycPhotos } = require('./kyc-check');
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
+
+// ---- Serve the website (public/ folder) from this same server ----
+// Push the repo to GitHub -> Render redeploys -> the live site updates. No other hosting needed.
+app.use(express.static(path.join(__dirname, 'public'), {
+  index: 'index.html',
+  setHeaders: (res, file) => {
+    if (/\.(html|webmanifest)$|sw\.js$|manifest\.json$/.test(file)) res.setHeader('Cache-Control', 'no-cache');   // always fresh
+    else res.setHeader('Cache-Control', 'public, max-age=86400');                                                      // images etc.
+    if (/sw\.js$/.test(file)) res.setHeader('Service-Worker-Allowed', '/');
+  }
+}));
 
 // Serve the live-chat widget (it was never being served, so the chat button never loaded)
 app.get('/chat-widget.js', (req, res) => {
@@ -159,14 +172,13 @@ async function sendPush(phone, title, message) {
 // PUSH + DB ONLY (NO SMS HERE)
 let chatIo = null; // set after setupChat(); used to push notifications to customers instantly
 
-async function notify(phone, title, message, userId, extra = {}) {
-  await Promise.allSettled([
-    sendPush(phone, title, message)
-  ]);
+let pushApi = null; // set at startup by setupPush(): targeted Web Push to one customer's devices
 
+async function notify(phone, title, message, userId, extra = {}) {
+  let nid = null;
   if (userId && notifications) {
     try {
-      await notifications.insertOne({
+      const r = await notifications.insertOne({
         user_id: String(userId),
         title: title,
         message: message,
@@ -174,10 +186,17 @@ async function notify(phone, title, message, userId, extra = {}) {
         created_at: new Date(),
         ...extra
       });
+      nid = r.insertedId.toString();
       if (chatIo) chatIo.notifyUser(userId, { title });
     } catch(e) {
       console.error('Failed to save notification:', e.message);
     }
+  }
+  // Push goes ONLY to this customer's devices. (The old PushAlert call broadcast to every subscriber.)
+  if (userId && pushApi && pushApi.enabled) {
+    pushApi.pushToUser(userId, { title, body: message, nid }).catch(() => {});
+  } else if (!userId) {
+    await sendPush(phone, title, message);   // no target customer known: keep legacy behaviour
   }
 }
 
@@ -785,6 +804,20 @@ app.post('/api/kyc/submit', auth, async (req, res) => {
     if (user.kyc_status === 'pending') return res.status(400).json({ error: 'Your KYC is already under review. Please wait for approval.' });
     if (user.kyc_status === 'verified') return res.status(400).json({ error: 'Your KYC is already verified' });
 
+    // Reject non-ID / blurry / duplicate photos BEFORE uploading anything
+    const check = await validateKycPhotos({ idFrontPhoto, idBackPhoto, selfiePhoto, idNumber, fullName });
+    if (!check.ok) {
+      return res.status(422).json({
+        error: check.issues[0] ? check.issues[0].message : 'Your photos could not be accepted. Please retake them.',
+        code: 'KYC_PHOTO_REJECTED', issues: check.issues
+      });
+    }
+    const cleanId = String(idNumber).replace(/\D/g, '');
+    if (cleanId) {
+      const dup = await kyc.findOne({ id_number: { $in: [cleanId, String(idNumber).trim()] }, status: 'verified', user_id: { $ne: req.userId } });
+      if (dup) return res.status(409).json({ error: 'This ID number is already registered on another account. Contact support if this is a mistake.', code: 'ID_IN_USE' });
+    }
+
     const idFrontUrl = await uploadToCloudinary(idFrontPhoto);
     const idBackUrl = await uploadToCloudinary(idBackPhoto);
     const selfieUrl = await uploadToCloudinary(selfiePhoto);
@@ -802,6 +835,7 @@ app.post('/api/kyc/submit', auth, async (req, res) => {
       kra_certificate_name: kraCertificate?.fileName || null,
       id_front_url: idFrontUrl, id_back_url: idBackUrl, selfie_photo_url: selfieUrl,
       status: 'pending', submitted_at: new Date(), reviewed_at: null, reviewed_by: null, rejection_reason: null,
+      ai_check: { status: check.status, extracted: check.extracted || {}, at: new Date() },
     };
 
     await kyc.deleteMany({ user_id: req.userId, status: 'pending' });
@@ -852,7 +886,7 @@ app.get('/api/admin/pending-kyc', auth, async (req, res) => {
 
     const items = pending.map(k => ({
       id: k._id.toString(), user_id: k.user_id, full_name: k.full_name, id_number: k.id_number, dob: k.dob,
-      id_front_url: k.id_front_url, id_back_url: k.id_back_url, selfie_photo_url: k.selfie_photo_url, kra_pin: k.kra_pin || null, kra_status: k.kra_status || null, kra_certificate_url: k.kra_certificate_url || null, kra_certificate_name: k.kra_certificate_name || null, submitted_at: k.submitted_at,
+      id_front_url: k.id_front_url, id_back_url: k.id_back_url, selfie_photo_url: k.selfie_photo_url, kra_pin: k.kra_pin || null, kra_status: k.kra_status || null, kra_certificate_url: k.kra_certificate_url || null, kra_certificate_name: k.kra_certificate_name || null, submitted_at: k.submitted_at, ai_check: k.ai_check || { status: 'unchecked' },
       user: k.user ? { name: k.user.name, phone: k.user.phone, email: k.user.email } : { name: 'Unknown', phone: 'Unknown', email: 'Unknown' }
     }));
     res.json({ items });
@@ -937,7 +971,9 @@ app.post('/api/admin/send-notification', auth, async (req, res) => {
 
     await notifications.insertMany(docs);
     if (chatIo) docs.forEach(d => chatIo.notifyUser(d.user_id, { title }));
-    res.json({ ok: true, sent: docs.length, scope: userId ? 'customer' : 'all_customers' });
+    const phoneById = new Map(recipients.map(c => [c._id.toString(), c.phone]));
+    const delivery = pushApi ? await pushApi.deliver(docs, phoneById, { sms: req.body.sms === true, sendSMS }) : {};
+    res.json({ ok: true, sent: docs.length, scope: userId ? 'customer' : 'all_customers', ...delivery });
   } catch (e) {
     console.error('Admin send notification failed:', e);
     res.status(500).json({ error: 'Failed to send notification' });
@@ -986,7 +1022,9 @@ app.post('/api/admin/notifications', auth, async (req, res) => {
     }));
     await notifications.insertMany(docs);
     if (chatIo) docs.forEach(d => chatIo.notifyUser(d.user_id, { title }));
-    res.json({ ok: true, sent: docs.length, target, created_at: createdAt });
+    const phoneById = new Map(recipients.map(c => [c._id.toString(), c.phone]));
+    const delivery = pushApi ? await pushApi.deliver(docs, phoneById, { sms: req.body.sms === true, sendSMS }) : {};
+    res.json({ ok: true, sent: docs.length, target, created_at: createdAt, ...delivery });
   } catch (e) {
     console.error('Admin notification error:', e);
     res.status(500).json({ error: 'Failed to send notification' });
@@ -1674,7 +1712,7 @@ app.post('/api/wallet/transfer', auth, async (req, res) => {
   }
 });
 
-app.get('/', (req, res) => res.json({ status: 'ok', message: 'Biashara backend is running', version: 'v20-pin-security' }));
+app.get('/health', (req, res) => res.json({ status: 'ok', message: 'Biashara backend is running', version: 'v20-pin-security' }));
 
 // ============ MISSING ADMIN ROUTES ============
 
@@ -1756,25 +1794,44 @@ app.post('/api/admin/ai-draft', auth, async (req, res) => {
     const userText = 'Category: ' + category + '\nAdmin instruction: ' + instruction;
     let text = '';
     if (geminiKey) {
-      // Free option: Google Gemini (key from aistudio.google.com)
-      const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
-      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': geminiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: 'user', parts: [{ text: userText }] }],
-          generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 600, temperature: 0.7 }
-        })
-      });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) {
-        console.error('Gemini draft failed:', r.status, data && data.error);
-        const why = (data && data.error && data.error.message) ? String(data.error.message).slice(0, 140) : '';
-        return res.status(502).json({ error: r.status === 429 ? 'AI limit reached for now. Wait a minute and try again.' : 'Gemini error ' + r.status + (why ? ': ' + why : '') });
+      // Free option: Google Gemini. If one model is busy/unavailable, try the next one automatically.
+      const models = [process.env.GEMINI_MODEL || 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']
+        .filter((m, i, arr) => arr.indexOf(m) === i);
+      let lastStatus = 0, lastWhy = '', done = false;
+      for (const model of models) {
+        let r, data;
+        try {
+          r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-goog-api-key': geminiKey },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: system }] },
+              contents: [{ role: 'user', parts: [{ text: userText }] }],
+              generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2000, temperature: 0.7 }
+            }),
+            signal: AbortSignal.timeout(20000)
+          });
+          data = await r.json().catch(() => ({}));
+        } catch (err) {
+          lastStatus = 504; lastWhy = 'timeout';
+          console.error('Gemini ' + model + ' timeout/network:', err && err.name);
+          continue;
+        }
+        if (r.ok) {
+          const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+          text = parts.map(p => p.text || '').join('').replace(/```json|```/g, '').trim();
+          done = true;
+          break;
+        }
+        lastStatus = r.status;
+        lastWhy = (data && data.error && data.error.message) ? String(data.error.message).slice(0, 140) : '';
+        console.error('Gemini ' + model + ' failed:', r.status, lastWhy);
+        if (![429, 500, 503, 504, 404].includes(r.status)) break;   // key/request problem: other models will not help
       }
-      const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
-      text = parts.map(p => p.text || '').join('').replace(/```json|```/g, '').trim();
+      if (!done) {
+        const busy = [429, 503, 504].includes(lastStatus);
+        return res.status(502).json({ error: busy ? 'Google AI is busy right now. Wait a minute and tap Generate again.' : 'Gemini error ' + lastStatus + (lastWhy ? ': ' + lastWhy : '') });
+      }
     } else {
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -1801,7 +1858,8 @@ app.post('/api/admin/ai-draft', auth, async (req, res) => {
     res.json({ ok: true, title, message });
   } catch (e) {
     console.error('AI draft error:', e);
-    res.status(500).json({ error: 'AI draft failed' });
+    const timedOut = e && (e.name === 'TimeoutError' || e.name === 'AbortError');
+    res.status(timedOut ? 504 : 500).json({ error: timedOut ? 'AI took too long. Tap Generate again.' : 'AI draft failed' });
   }
 });
 
@@ -1973,6 +2031,7 @@ app.get('/api/admin/pwa-installs', auth, async (req, res) => {
 
 connectDB().then(async () => {
   const server = http.createServer(app);
+  pushApi = setupPush({ app, db, auth, jwt, JWT_SECRET, sanitize, getUserById });
   chatIo = await setupChat(server, {
     app, db,
     verifyUser: async (token) => { const p = jwt.verify(token, JWT_SECRET); return p.userId; },
