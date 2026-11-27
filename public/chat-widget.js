@@ -153,6 +153,7 @@ Optional data- attributes: title, initial, header, accent, avatar, label, welcom
           im.onload = function () { if (stick) toBottom(); };
           b.appendChild(im);
         }
+        if (x.from === 'ai') { var tg = document.createElement('div'); tg.textContent = '🤖 Assistant'; tg.style.cssText = 'font-size:11px;font-weight:700;opacity:.6;margin-bottom:2px'; b.appendChild(tg); }
         if (x.text) { var t = document.createElement('div'); t.textContent = x.text; b.appendChild(t); }
         if (liked) { var h = document.createElement('span'); h.className = 'lc-hr'; h.textContent = '❤️'; b.appendChild(h); }
         b.onclick = function () { var was = r.classList.contains('sel'); closeSel(); if (!was) r.classList.add('sel'); };
@@ -171,7 +172,7 @@ Optional data- attributes: title, initial, header, accent, avatar, label, welcom
         act.appendChild(lk); act.appendChild(dl); r.appendChild(act);
       }
       if (stick) toBottom();
-      if (isNew && x.from === 'admin' && initialDone) {
+      if (isNew && x.from !== 'customer' && initialDone) {
         beep('recv');
         if (!w.classList.contains('on')) { unread++; var n = $('lc-n'); n.textContent = unread; n.style.display = 'flex'; }
       }
