@@ -54,25 +54,33 @@ async function aiGenerate({ system, messages, images = [], json = false, maxToke
     });
     let lastErr = 'Gemini unavailable';
     for (const model of models) {
-      try {
-        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-goog-api-key': GEMINI_KEY() },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: system }] },
-            contents,
-            generationConfig: { ...(json ? { responseMimeType: 'application/json' } : {}), maxOutputTokens: maxTokens, temperature: 0.4 }
-          }),
-          signal: AbortSignal.timeout(timeoutMs)
-        });
-        const data = await r.json().catch(() => ({}));
-        if (r.ok) {
-          const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
-          return parts.map((p) => p.text || '').join('').replace(/```json|```/g, '').trim();
-        }
-        lastErr = 'Gemini ' + r.status;
-        if (![429, 500, 503, 504, 404].includes(r.status)) break;
-      } catch (e) { lastErr = 'Gemini ' + (e && e.name); }
+      // Attempt 1 turns Gemini's hidden "thinking" off (it otherwise uses up the reply budget and cuts answers off).
+      // Attempt 2 is for models that do not accept that setting.
+      for (const withThinking of [true, false]) {
+        try {
+          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-goog-api-key': GEMINI_KEY() },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: system }] },
+              contents,
+              generationConfig: { ...(json ? { responseMimeType: 'application/json' } : {}), maxOutputTokens: maxTokens, temperature: 0.4, ...(withThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}) }
+            }),
+            signal: AbortSignal.timeout(timeoutMs)
+          });
+          const data = await r.json().catch(() => ({}));
+          if (r.ok) {
+            const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+            const text = parts.filter((p) => !p.thought).map((p) => p.text || '').join('').replace(/```json|```/g, '').trim();
+            if (text) return text;
+            lastErr = 'Gemini empty reply'; break;
+          }
+          lastErr = 'Gemini ' + r.status;
+          if (r.status === 400 && withThinking) continue;           // retry this model without the thinking setting
+          if (![429, 500, 503, 504, 404].includes(r.status)) throw new Error(lastErr);
+          break;
+        } catch (e) { lastErr = 'Gemini ' + (e && (e.message || e.name)); break; }
+      }
     }
     throw new Error(lastErr);
   }
