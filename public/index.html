@@ -310,7 +310,7 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
 }
 .social-proof-popup {
   position: fixed;
-  bottom: 90px;
+  bottom: 146px;
   left: -100%; 
   background: #fff;
   padding: 12px 16px;
@@ -322,8 +322,9 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
   z-index: 9999;
   transition: left 0.5s cubic-bezier(0.4, 0, 0.2, 1);
   border-left: 4px solid var(--secondary);
-  max-width: 300px;
+  max-width: min(300px, calc(100% - 40px));
 }
+body.bp-banner .social-proof-popup{bottom:292px}
 .social-proof-popup.show {
   left: 20px;
 }
@@ -362,7 +363,7 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
 
 /* ---- v5 upgrade: install banner light + chat button never covers it; KYC progress bars ---- */
 body.bp-top #auth{padding-top:84px}
-#waFab{position:fixed;right:16px;bottom:88px;z-index:999;display:none;align-items:center;gap:7px;height:42px;padding:0 14px 0 11px;background:#25D366;color:#fff;border-radius:999px;font-size:13px;font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(11,58,91,.22);-webkit-tap-highlight-color:transparent;transition:transform .15s}
+#waFab{position:fixed;right:16px;bottom:88px;z-index:10000;display:none;align-items:center;gap:7px;height:42px;padding:0 14px 0 11px;background:#25D366;color:#fff;border-radius:999px;font-size:13px;font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(11,58,91,.22);-webkit-tap-highlight-color:transparent;transition:transform .15s}
 #waFab.on{display:flex}
 #waFab:active{transform:scale(.95)}
 #waFab svg{width:20px;height:20px;fill:#fff;flex:0 0 20px}

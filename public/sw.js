@@ -2,7 +2,7 @@
 // broadcast every notification to ALL subscribers.
 
 // --- YOUR EXISTING PWA CACHE CODE ---
-const CACHE_NAME = 'biashara-v54'; // Bumped: admin-set activation fee
+const CACHE_NAME = 'biashara-v55'; // Bumped: WhatsApp button no longer hidden by popup
 const URLS_TO_CACHE = [
   '/',
   '/index.html',
