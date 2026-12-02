@@ -2288,9 +2288,10 @@ function kycProg(t, pct, text, state) {
 function kycKb(dataUrl) { return Math.round(dataUrl.length * 0.75 / 1024) + ' KB'; }
 
 /* Returns a message if the photo is not good enough, otherwise null. Checks size, light, glare and sharpness. */
-function kycQualityIssue(image) {
+function kycQualityIssue(image, opts) {
+  opts = opts || {};
   const w = image.naturalWidth || image.width, h = image.naturalHeight || image.height;
-  if (Math.min(w, h) < 600 || Math.max(w, h) < 800) return 'Photo resolution is too low. Move closer and use your phone camera, not a screenshot.';
+  if (Math.min(w, h) < (opts.minSide || 600) || Math.max(w, h) < (opts.maxSide || 800)) return 'Photo resolution is too low. Move closer and use your phone camera, not a screenshot.';
   const scale = Math.min(1, 300 / Math.max(w, h));
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * scale)); c.height = Math.max(1, Math.round(h * scale));
   const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(image, 0, 0, c.width, c.height);
@@ -2591,8 +2592,10 @@ let currentCaptureType = null;
 /* ID front/back and the selfie open an in-page camera with a guide frame (ID-shaped, or oval for the selfie).
    The photo is cropped to the frame and captured AUTOMATICALLY once it is clear and steady.
    KRA certificate, or any device where the live camera is unavailable, uses the phone's own camera app. */
+let camChecking = false, camPauseUntil = 0;
 let camTimer = null, camGood = 0, camPrev = null, camBusy = false, camFaceDetector = null;
-const CAM_AUTO_NEEDED = 4;   // ~1 second of consistently good frames
+const CAM_AUTO_NEEDED = 4;
+const camLimits = (type) => type === 'selfie' ? { minSide: 480, maxSide: 640 } : { minSide: 480, maxSide: 700 };   // ~1 second of consistently good frames
 
 function startCamera(type) {
   if ((type === 'front' || type === 'back' || type === 'selfie') && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -2636,7 +2639,7 @@ async function startLiveCamera(type) {
   camSetHint(selfie ? 'Place your face inside the oval, look straight ahead.' : 'Fit the whole ID inside the frame. Hold steady, no glare.', false);
   try {
     videoStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: selfie ? 'user' : 'environment' }, width: { ideal: selfie ? 1920 : 2560 }, height: { ideal: selfie ? 1080 : 1440 } }, audio: false
+      video: { facingMode: { ideal: selfie ? 'user' : 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false
     });
   } catch (err) {
     console.log('Camera Error:', err);
@@ -2691,7 +2694,7 @@ function camFrameSource() {
 
 /* Runs 4 times a second: checks light, glare, sharpness and steadiness inside the frame. */
 async function camWatch() {
-  if (camBusy) return;
+  if (camBusy || camChecking || Date.now() < camPauseUntil) return;
   const video = document.getElementById('cameraVideo');
   if (!video || !video.videoWidth || !videoStream) return;
   camBusy = true;
@@ -2718,7 +2721,9 @@ async function camWatch() {
     camPrev = gray;
     const selfie = currentCaptureType === 'selfie';
     let msg = null;
-    if (mean < 55) msg = 'Too dark. Move to brighter light.';
+    const lim = camLimits(currentCaptureType);
+    if (Math.min(r.sw, r.sh) < lim.minSide || Math.max(r.sw, r.sh) < lim.maxSide) msg = 'Camera quality is too low here. Move closer to the light or try again.';
+    else if (mean < 55) msg = 'Too dark. Move to brighter light.';
     else if (mean > 225 || glare > 0.35) msg = 'Too bright or glare. Tilt away from the light.';
     else if (sharp < 55) msg = selfie ? 'Hold still and keep your face in the oval.' : 'Not clear yet. Move a little closer or farther and hold still.';
     else if (diff > 6) msg = 'Hold steady…';
@@ -2736,7 +2741,7 @@ async function camWatch() {
       } catch (e) { camFaceDetector = null; }
     }
     if (msg) { camGood = 0; camSetHint(msg, false); camBusy = false; return; }
-    if (selfie && !camFaceDetector) { camGood = 0; camSetHint('Looks good. Tap the white button to take the selfie.', true); camBusy = false; return; }
+    if (selfie && !camFaceDetector) { camGood = 0; camSetHint('Face in the oval? Tap the white button.', false); camBusy = false; return; }
     camGood++;
     camSetHint(selfie ? '✓ Perfect, hold still…' : '✓ ID is clear, hold still…', true);
     if (camGood >= CAM_AUTO_NEEDED) { camGood = 0; capturePhoto(true); }
@@ -2744,7 +2749,20 @@ async function camWatch() {
   camBusy = false;
 }
 
+/* Quick AI check of the captured photo (Gemini via the server). Any problem with the check itself lets the photo through. */
+async function camAiPrecheck(dataUrl, type) {
+  const slot = type === 'back' ? 'id_back' : type === 'selfie' ? 'selfie' : 'id_front';
+  const ctl = new AbortController(), timer = setTimeout(function() { ctl.abort(); }, 9000);
+  try {
+    const r = await fetch(API + '/api/kyc/precheck', { method: 'POST', signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + TOKEN }, body: JSON.stringify({ photo: dataUrl, slot: slot }) });
+    if (!r.ok) return { ok: true };
+    return await r.json();
+  } catch (e) { return { ok: true }; } finally { clearTimeout(timer); }
+}
+
 function capturePhoto(auto) {
+  if (camChecking) return;
   const video = document.getElementById('cameraVideo');
   if (!video.videoWidth) { toast('Camera is still loading...', 'err'); return; }
   const r = camFrameSource();
@@ -2753,7 +2771,7 @@ function capturePhoto(auto) {
   canvas.getContext('2d').drawImage(video, r.sx, r.sy, r.sw, r.sh, 0, 0, canvas.width, canvas.height);
   const checkImg = new Image();
   checkImg.onload = function() {
-    const qIssue = kycQualityIssue(checkImg);
+    const qIssue = kycQualityIssue(checkImg, camLimits(currentCaptureType));
     if (qIssue) {
       camGood = 0; camSetHint(qIssue, false);
       if (!auto) toast(qIssue, 'err', 6000);
@@ -2764,12 +2782,24 @@ function capturePhoto(auto) {
     if (sc < 1) { out = document.createElement('canvas'); out.width = Math.round(canvas.width * sc); out.height = Math.round(canvas.height * sc); out.getContext('2d').drawImage(canvas, 0, 0, out.width, out.height); }
     const data = kycToDataUrl(out);
     const t = currentCaptureType;
-    window.kycImages[t] = data;
-    const preview = document.getElementById(t + 'Preview');
-    if (preview) { preview.src = data; preview.style.display = 'block'; }
-    kycProg(t, 100, '✓ Ready to send (' + kycKb(data) + ')', 'ok');
-    toast(t === 'selfie' ? 'Selfie captured!' : 'Clear ' + t + ' photo captured!', 'ok', 2000);
-    stopCamera();
+    camChecking = true;
+    camSetHint('Checking your photo…', false);
+    camAiPrecheck(data, t).then(function(res) {
+      camChecking = false;
+      if (!videoStream) return;   // camera was closed while checking
+      if (res && res.ok === false) {
+        camGood = 0; camPauseUntil = Date.now() + 3500;
+        camSetHint(res.message || 'Please try again.', false);
+        if (!auto) toast(res.message || 'Please try again.', 'err', 5000);
+        return;
+      }
+      window.kycImages[t] = data;
+      const preview = document.getElementById(t + 'Preview');
+      if (preview) { preview.src = data; preview.style.display = 'block'; }
+      kycProg(t, 100, '✓ Ready to send (' + kycKb(data) + ')', 'ok');
+      toast(t === 'selfie' ? 'Selfie captured!' : 'Clear ' + t + ' photo captured!', 'ok', 2000);
+      stopCamera();
+    });
   };
   checkImg.onerror = function() { toast('Could not check photo quality. Please try again.', 'err'); };
   checkImg.src = canvas.toDataURL('image/jpeg', 0.92);
