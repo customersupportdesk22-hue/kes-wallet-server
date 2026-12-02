@@ -10,7 +10,7 @@ const http = require('http');
 const path = require('path');
 const { setupChat } = require('./chat-server');
 const { setupPush } = require('./push');
-const { validateKycPhotos } = require('./kyc-check');
+const { validateKycPhotos, precheckPhoto } = require('./kyc-check');
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
@@ -791,6 +791,20 @@ app.post('/api/auth/verify-otp', async (req, res) => {
 });
 
 // ============ KYC ============
+
+
+// Quick AI check of ONE photo from the live camera (never blocks on AI trouble; the full check still runs on submit).
+const precheckHits = new Map();   // userId -> [timestamps]; protects the free Gemini quota
+app.post('/api/kyc/precheck', auth, async (req, res) => {
+  try {
+    const now = Date.now(), hits = (precheckHits.get(req.userId) || []).filter(t => now - t < 10 * 60e3);
+    if (hits.length >= 25) return res.json({ ok: true, checked: false });
+    hits.push(now); precheckHits.set(req.userId, hits);
+    const slot = ['id_front', 'id_back', 'selfie'].includes(req.body && req.body.slot) ? req.body.slot : null;
+    if (!slot || typeof (req.body && req.body.photo) !== 'string') return res.json({ ok: true, checked: false });
+    res.json(await precheckPhoto(req.body.photo, slot));
+  } catch (e) { res.json({ ok: true, checked: false }); }
+});
 
 app.post('/api/kyc/submit', auth, async (req, res) => {
   try {

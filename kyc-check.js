@@ -146,4 +146,32 @@ async function validateKycPhotos({ idFrontPhoto, idBackPhoto, selfiePhoto, idNum
   return { ok: !issues.length, status: issues.length ? 'failed' : 'passed', issues, extracted };
 }
 
-module.exports = { validateKycPhotos };
+/**
+ * precheckPhoto(dataUrl, expect)  expect: 'id_front' | 'id_back' | 'selfie'
+ * Quick single-photo check used by the live camera. FAILS OPEN: if AI is off, busy, slow or unsure,
+ * the photo is accepted (the full check still runs on submit). Returns { ok, message }.
+ */
+async function precheckPhoto(dataUrl, expect) {
+  if (!aiConfigured()) return { ok: true, checked: false };
+  const img = parseDataUrl(dataUrl);
+  if (!img || Math.floor(img.data.length * 0.75) > MAX_AI_BYTES) return { ok: true, checked: false };
+  const label = expect === 'id_back' ? 'ID back' : expect === 'selfie' ? 'Selfie' : 'ID front';
+  let r = null;
+  try { r = await inspectOne(img, label); } catch (e) { return { ok: true, checked: false }; }
+  if (!r || typeof r !== 'object') return { ok: true, checked: false };
+  const conf = Number(r.confidence);
+  if (expect === 'selfie') {
+    if (r.type === 'id_front' || r.type === 'id_back') return { ok: false, checked: true, message: 'This looks like an ID. Take a selfie of your face.' };
+    if (r.type === 'other' || r.face_visible === false) return { ok: false, checked: true, message: 'We cannot see your face. Look at the camera in good light.' };
+    return { ok: true, checked: true };
+  }
+  if (r.type === 'other' && !(conf < 0.5)) return { ok: false, checked: true, message: 'This is not a Kenyan ID card. Point the camera at your ID.' };
+  if ((r.type === 'id_front' || r.type === 'id_back') && r.type !== expect) {
+    return { ok: false, checked: true, message: 'This is the ' + (r.type === 'id_front' ? 'front' : 'back') + ' of the ID. Show the ' + (expect === 'id_front' ? 'front' : 'back') + ' instead.' };
+  }
+  if (r.type === expect && (r.readable === false || r.blurry)) return { ok: false, checked: true, message: 'The ID text is not readable. Hold steady in good light.' };
+  if (r.type === expect && r.glare_or_cropped) return { ok: false, checked: true, message: 'Glare or cut-off corners. Show all four corners without reflection.' };
+  return { ok: true, checked: true };
+}
+
+module.exports = { validateKycPhotos, precheckPhoto };
