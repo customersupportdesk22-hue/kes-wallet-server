@@ -2,7 +2,7 @@
 // broadcast every notification to ALL subscribers.
 
 // --- YOUR EXISTING PWA CACHE CODE ---
-const CACHE_NAME = 'biashara-v50'; // Bumped: own push notifications + install prompt
+const CACHE_NAME = 'biashara-v54'; // Bumped: admin-set activation fee
 const URLS_TO_CACHE = [
   '/',
   '/index.html',

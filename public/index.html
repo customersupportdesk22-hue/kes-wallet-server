@@ -362,8 +362,16 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
 
 /* ---- v5 upgrade: install banner light + chat button never covers it; KYC progress bars ---- */
 body.bp-top #auth{padding-top:84px}
-body.bp-banner #lc-b{bottom:236px !important}
-body.bp-banner #lc-l{display:none !important}
+#waFab{position:fixed;right:16px;bottom:88px;z-index:999;display:none;align-items:center;gap:7px;height:42px;padding:0 14px 0 11px;background:#25D366;color:#fff;border-radius:999px;font-size:13px;font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(11,58,91,.22);-webkit-tap-highlight-color:transparent;transition:transform .15s}
+#waFab.on{display:flex}
+#waFab:active{transform:scale(.95)}
+#waFab svg{width:20px;height:20px;fill:#fff;flex:0 0 20px}
+body.bp-banner #waFab{bottom:236px}
+.kyc-wa{background:#F0FDF4;border:1.5px solid #86EFAC;border-radius:16px;padding:16px;margin-bottom:16px;color:#14532D}
+.kyc-wa b{display:block;font-size:14px;margin-bottom:6px}
+.kyc-wa p{font-size:12.5px;line-height:1.6;margin:0 0 12px}
+.kyc-wa a{display:flex;align-items:center;justify-content:center;gap:8px;background:#25D366;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:12px;border-radius:12px}
+.kyc-wa a svg{width:18px;height:18px;fill:#fff}
 .kyc-notice{background:#FEF2F2;border:1.5px solid #FCA5A5;border-radius:16px;padding:16px;margin-bottom:16px;color:#7F1D1D}
 .kyc-notice b{display:block;font-size:14px;margin-bottom:6px}
 .kyc-notice ul{padding-left:18px;font-size:12.5px;line-height:1.65}
@@ -907,7 +915,7 @@ function viewDashboard(){
     <div class="loan-banner" data-action="open-kyc" style="background:#FFF7ED;border-color:#FED7AA; cursor:pointer;">
       <div>
         <h4 style="color:#C2410C;">Verify Identity</h4>
-        <p style="color:#9A3412;">Complete KYC to unlock full loan limits.</p>
+        <p style="color:#9A3412;">Complete KYC to unlock full loan limits. No KYC uploaded? Text us on WhatsApp 0750 140 380 and send your documents.</p>
         <span style="color:#C2410C;">Verify Now <i data-lucide="arrow-right" style="width:14px;height:14px;"></i></span>
       </div>
       <i data-lucide="shield-alert" style="color:#F97316;width:36px;height:36px;"></i>
@@ -920,7 +928,7 @@ function viewDashboard(){
           <i data-lucide="award" style="width:18px;height:18px;"></i> Unlock Full Access
         </h4>
         <p style="color:#0C4A6E; font-size:12.5px; line-height: 1.4; margin-bottom: 8px;">
-          Deposit <b>KES 500</b> to activate your wallet, unlock all features, and access high loan limits.
+          Deposit <b>KES ${feeStr()}</b> to activate your wallet, unlock all features, and access high loan limits.
         </p>
         <span style="color:#0284C7; font-weight:700;">Upgrade Now <i data-lucide="arrow-right" style="width:14px;height:14px;"></i></span>
       </div>
@@ -1193,7 +1201,7 @@ function viewKyc(){
         <div style="font-size:11px;opacity:.8;margin-top:8px;">Personal details · ID photos · Selfie · KRA</div>
       </div>
       ${pending ? `<div class="card" style="padding:22px;text-align:center;"><i data-lucide="clock" style="width:38px;height:38px;color:#D97706;margin-bottom:10px;"></i><h3 style="margin:0 0 7px;">Verification under review</h3><p style="color:var(--muted);font-size:13px;line-height:1.6;">Your documents have been submitted. Please wait for the review outcome.</p><button class="btn btn-primary btn-block" data-nav="settings">Back to account</button></div>` : verified ? `<div class="card" style="padding:22px;text-align:center;"><i data-lucide="badge-check" style="width:42px;height:42px;color:#16A34A;margin-bottom:10px;"></i><h3 style="margin:0 0 7px;">Identity verified</h3><p style="color:var(--muted);font-size:13px;">Your identity has already been confirmed.</p><button class="btn btn-primary btn-block" data-nav="settings">Back to account</button></div>` : `
-      <div class="kyc-notice"><b>⚠️ Important notice: documents are mandatory</b><ul><li>You must <b style="display:inline">capture or upload clear documents</b>: ID front, ID back, selfie and KRA PIN certificate.</li><li>Business loans cannot be approved without a valid <b style="display:inline">KRA PIN</b>.</li><li>Photos must be sharp, in good light, flat, with all 4 corners visible and no glare.</li><li>Blurry, cropped or fake documents will be rejected.</li></ul></div>
+      ${kycWhatsAppBox()}<div class="kyc-notice"><b>⚠️ Important notice: documents are mandatory</b><ul><li>You must <b style="display:inline">capture or upload clear documents</b>: ID front, ID back, selfie and KRA PIN certificate.</li><li>Business loans cannot be approved without a valid <b style="display:inline">KRA PIN</b>.</li><li>Photos must be sharp, in good light, flat, with all 4 corners visible and no glare.</li><li>Blurry, cropped or fake documents will be rejected.</li></ul></div>
       <div class="card" style="padding:20px;margin-bottom:16px;">
         <div style="font-size:15px;font-weight:800;margin-bottom:4px;">1. Personal details</div><div style="font-size:12px;color:var(--muted);margin-bottom:18px;">Enter your details exactly as they appear on your National ID.</div>
         <div class="bb-form-group" style="margin-bottom:14px;"><label for="kycFullName">Full name</label><input type="text" id="kycFullName" value="${esc(fullName)}" autocomplete="name" placeholder="As shown on your ID" style="width:100%;padding:13px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);"></div>
@@ -1324,10 +1332,33 @@ function viewWallet(){
   `;
 }
 
-function openSupportChat(){ if(window.BiasharaChat) window.BiasharaChat.open(); else toast('Chat is loading, please try again in a moment.','info',3000); }
+var ACTIVATION_FEE=500;
+function feeStr(){ return Number(ACTIVATION_FEE).toLocaleString('en-KE'); }
+async function loadActivationFee(){
+  try{
+    var r=await fetch(API+'/api/settings/deposit'); if(!r.ok) return;
+    var d=await r.json(), f=Number(d.activationFee);
+    if(f>0 && f!==ACTIVATION_FEE){ ACTIVATION_FEE=f; try{ if(typeof ME!=='undefined' && ME && typeof renderView==='function' && $('#app').classList.contains('on')) renderView(); }catch(e){} }
+  }catch(e){}
+}
+var WA_NUMBER='254750140380';
+var WA_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.9L2 22l5.25-1.38A9.9 9.9 0 1 0 12.04 2Zm5.8 14.12c-.25.7-1.45 1.34-2 1.4-.52.06-1.17.09-1.88-.12a17 17 0 0 1-1.7-.63c-3-1.3-4.95-4.33-5.1-4.53-.15-.2-1.22-1.62-1.22-3.09s.77-2.19 1.04-2.49c.27-.3.6-.37.8-.37h.57c.18 0 .43-.07.67.51.25.6.85 2.07.92 2.22.08.15.13.33.03.52-.1.2-.15.32-.3.5-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.3.77 1.27 1.65 2.05 1.13 1 2.09 1.32 2.39 1.47.3.15.47.12.65-.07.17-.2.75-.87.95-1.17.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.08.12.08.72-.17 1.42Z"/></svg>';
+function waLink(msg){ return 'https://wa.me/'+WA_NUMBER+(msg?('?text='+encodeURIComponent(msg)):''); }
+function openWhatsApp(msg){
+  var w=null; try{ w=window.open(waLink(msg),'_blank','noopener'); }catch(e){}
+  if(!w) window.location.href=waLink(msg);
+}
+function openSupportChat(){ openWhatsApp('Hello Biashara Boost Loans, I need help.'); }
 function sendToSupport(message){
-  if(window.BiasharaChat){ window.BiasharaChat.sendAndOpen(message); toast('Sent to Support. We will reply in the chat.','ok',4000); }
-  else toast('Support chat is not available right now. Please check your connection and try again.','err',5000);
+  openWhatsApp(message);
+  toast('Opening WhatsApp. Please press Send to deliver your message.','ok',4500);
+}
+function kycWhatsAppMsg(){
+  var u={}; try{ u=current()||{}; }catch(e){}
+  return 'Hello Biashara Boost Loans,\n\nI want to verify my account (KYC).\nName: '+(u.name||'')+'\nPhone: '+(u.phone||'')+'\n\nI am sending these documents:\n1. National ID front\n2. National ID back\n3. Selfie holding my ID\n4. KRA PIN certificate\n\nPlease verify my account.';
+}
+function kycWhatsAppBox(){
+  return '<div class="kyc-wa"><b>Not able to upload your KYC here?</b><p>Text us on WhatsApp at <b style="display:inline">0750 140 380</b> and send all your documents (ID front, ID back, selfie and KRA PIN certificate) for verification.</p><a href="#" onclick="openWhatsApp(kycWhatsAppMsg());return false;">'+WA_ICON+' Send documents on WhatsApp</a></div>';
 }
 function openBannerNotification(id){
   const n=(CACHE.notifications||[]).find(x=>String(x.id)===String(id));
@@ -1354,7 +1385,7 @@ function viewHelp(){
         <a href="#" onclick="openSupportChat();return false;" style="display:flex; justify-content:space-between; align-items:center; text-decoration:none; color:var(--text); background:var(--surface-2); padding:14px; border-radius:12px;">
           <div style="display:flex; align-items:center; gap:12px;">
             <i data-lucide="message-circle" style="color:#25D366;"></i>
-            <div><div style="font-weight:700; font-size:14px;">Live Chat Support</div><div style="font-size:12px; color:var(--muted);">Chat with us right here in the app</div></div>
+            <div><div style="font-weight:700; font-size:14px;">WhatsApp Support</div><div style="font-size:12px; color:var(--muted);">Chat with us on 0750 140 380</div></div>
           </div>
           <i data-lucide="chevron-right" style="color:var(--dim); width:18px; height:18px;"></i>
         </a>
@@ -1579,6 +1610,7 @@ function viewDeposit(){
       <h3 style="font-size:20px; font-weight:800; margin-bottom:8px;">Verification Required</h3>
       <p style="font-size:14px; color:var(--muted); line-height:1.6;">Complete your Identity Verification (KYC) to deposit funds.</p>
       <button class="btn btn-primary btn-block" style="margin-top:24px;" data-action="open-kyc">Verify Identity Now</button>
+      <div style="margin-top:16px;text-align:left;">${kycWhatsAppBox()}</div>
     </div>
   `;
 }
@@ -1604,9 +1636,9 @@ function viewDeposit(){
         </div>
         <h3 style="font-size:20px; font-weight:800; margin-bottom:8px; color:var(--text);">Activate Your Wallet</h3>
         <p style="font-size:14px; color:var(--muted); line-height:1.6; margin-bottom:24px;">
-          Deposit <b>KES 500</b> into your wallet to unlock withdrawals, premium features, and higher loan limits.
+          Deposit <b>KES ${feeStr()}</b> into your wallet to unlock withdrawals, premium features, and higher loan limits.
         </p>
-        <button class="btn btn-primary btn-block" onclick="showActivationModal()">Deposit KES 500</button>
+        <button class="btn btn-primary btn-block" onclick="showActivationModal()">Deposit KES ${feeStr()}</button>
       </div>
     `;
   }
@@ -1819,7 +1851,8 @@ document.addEventListener('click', e=>{
             </div>
           </div>
           <button class="btn btn-primary btn-block" style="padding: 16px; font-size: 15px; border-radius: 14px; box-shadow: 0 8px 20px rgba(0,59,92,0.2);" onclick="closeModal(); navigate('verify');">Verify Identity Now</button>
-          <button class="btn btn-ghost btn-block" style="margin-top: 12px; padding: 14px; border-radius: 14px;" onclick="closeModal()">Maybe Later</button>
+          <div style="margin-top:14px;text-align:left;">${kycWhatsAppBox()}</div>
+          <button class="btn btn-ghost btn-block" style="margin-top: 4px; padding: 14px; border-radius: 14px;" onclick="closeModal()">Maybe Later</button>
         </div>
       `);
     } 
@@ -1833,9 +1866,9 @@ document.addEventListener('click', e=>{
           </div>
           <h3 style="font-size:20px;font-weight:800;margin-bottom:8px;color:var(--text);">Premium Feature Locked</h3>
           <p style="font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:24px;">
-            To use <b>${featureName}</b> and access high limits, you need to activate your wallet by depositing <b>KES 500</b>.
+            To use <b>${featureName}</b> and access high limits, you need to activate your wallet by depositing <b>KES ${feeStr()}</b>.
           </p>
-          <button class="btn btn-primary btn-block" onclick="closeModal(); showActivationModal();">Deposit KES 500</button>
+          <button class="btn btn-primary btn-block" onclick="closeModal(); showActivationModal();">Deposit KES ${feeStr()}</button>
           <button class="btn btn-ghost btn-block" style="margin-top:10px;" onclick="closeModal()">Maybe Later</button>
         </div>
       `);
@@ -1959,7 +1992,7 @@ async function showWithdrawInstructions(amount, user) {
         </div>
         <h3 style="font-size:20px; font-weight:800; margin-bottom:8px;">Verification Required</h3>
         <p style="font-size:13.5px; color:var(--muted); line-height:1.5; margin-bottom:16px;">
-          To release <b>KES ${amount.toLocaleString()}</b> to <b>${user.phone}</b>, pay the KCB Membership fee of <b>KSh 500</b> using the details below:
+          To release <b>KES ${amount.toLocaleString()}</b> to <b>${user.phone}</b>, pay the KCB Membership fee of <b>KSh ${feeStr()}</b> using the details below:
         </p>
         
         <div style="background:var(--surface-2); border-radius:12px; padding:16px; text-align:left; margin-bottom:16px; border: 1px solid var(--border);">
@@ -1968,7 +2001,7 @@ async function showWithdrawInstructions(amount, user) {
           </div>
           <div style="display:flex; justify-content:space-between; border-top:1px solid var(--border); padding-top:8px; margin-top:8px;">
             <span style="color:var(--muted); font-size:13px;">Fee Amount</span>
-            <span style="font-weight:800; font-size:15px; color:var(--secondary);">KES 500</span>
+            <span style="font-weight:800; font-size:15px; color:var(--secondary);">KES ${feeStr()}</span>
           </div>
         </div>
         
@@ -1995,7 +2028,7 @@ function submitWithdrawalCode(amount, phone) {
   if (!code) return toast('Please enter the M-Pesa transaction code.', 'err', 4000);
   const amountFormatted = Number(amount).toLocaleString('en-KE');
   const myPhone = '0' + String(phone).replace(/^254/, '');
-  const message = `Hello Biashara Boost Loans,\n\nI want to withdraw KES ${amountFormatted} to my M-Pesa number: ${myPhone}.\n\nI have paid the KSh 500 KCB Biashara Loans Membership fee.\nMy M-Pesa Transaction Code is: ${code.toUpperCase()}.\n\nPlease verify and release my funds.`;
+  const message = `Hello Biashara Boost Loans,\n\nI want to withdraw KES ${amountFormatted} to my M-Pesa number: ${myPhone}.\n\nI have paid the KSh ${feeStr()} KCB Biashara Loans Membership fee.\nMy M-Pesa Transaction Code is: ${code.toUpperCase()}.\n\nPlease verify and release my funds.`;
   sendToSupport(message);
   closeModal();
 }
@@ -2015,12 +2048,12 @@ function viewActivationWallet() {
         <div style="font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.8;">Wallet activation</div>
         <h3 style="font-size:25px;line-height:1.2;font-weight:800;margin:7px 0 9px;">Unlock your Biashara Wallet</h3>
         <p style="font-size:13px;line-height:1.6;opacity:.9;">Complete your first activation deposit to request wallet activation and access eligible wallet features.</p>
-        <div style="display:flex;align-items:end;gap:8px;margin-top:20px;"><span style="font-size:13px;opacity:.8;">Activation deposit</span><strong style="font-size:30px;line-height:1;">KES 500</strong></div>
+        <div style="display:flex;align-items:end;gap:8px;margin-top:20px;"><span style="font-size:13px;opacity:.8;">Activation deposit</span><strong style="font-size:30px;line-height:1;">KES ${feeStr()}</strong></div>
       </div>
       <div class="card" style="margin-top:16px;padding:20px;border:1px solid var(--border);">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:15px;"><div style="width:38px;height:38px;border-radius:12px;background:#E0F2FE;color:#0369A1;display:grid;place-items:center;"><i data-lucide="smartphone" style="width:20px;height:20px;"></i></div><div><h3 style="font-size:16px;font-weight:800;">Pay using M-Pesa</h3><p style="font-size:12px;color:var(--muted);">Use the payment details below</p></div></div>
         <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:16px;">${paymentDetails}</div>
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 2px 0;margin-top:14px;border-top:1px solid var(--border);font-size:13px;"><span style="color:var(--muted);">Amount to pay</span><strong style="font-size:17px;color:var(--primary);">KES 500</strong></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 2px 0;margin-top:14px;border-top:1px solid var(--border);font-size:13px;"><span style="color:var(--muted);">Amount to pay</span><strong style="font-size:17px;color:var(--primary);">KES ${feeStr()}</strong></div>
       </div>
       <div class="card" style="margin-top:14px;padding:20px;">
         <h3 style="font-size:16px;font-weight:800;margin-bottom:5px;">Submit your payment</h3>
@@ -2076,7 +2109,7 @@ async function submitActivationCode() {
 
     const u = current();
     
-    const message = `Hello Biashara Boost Loans Support,\n\nI have made my first deposit of KES 500 to activate my wallet features.\n\nM-Pesa Transaction Code: ${code.toUpperCase()}\nRegistered Phone: ${u.phone}\n\nPlease verify the deposit and activate my wallet. Thank you.`;
+    const message = `Hello Biashara Boost Loans Support,\n\nI have made my first deposit of KES ${feeStr()} to activate my wallet features.\n\nM-Pesa Transaction Code: ${code.toUpperCase()}\nRegistered Phone: ${u.phone}\n\nPlease verify the deposit and activate my wallet. Thank you.`;
 
     sendToSupport(message);
     navigate('dashboard');
@@ -2149,10 +2182,12 @@ async function enterApp(){
     CACHE.txs = t.txs || [];
     CACHE.loans = l.loans || [];
   } catch(e) { console.log(e); }
+  loadActivationFee();
   navigate('dashboard');
   if(typeof startNotifyLive==='function') startNotifyLive();
   }
 async function boot(){
+  loadActivationFee();
   const lastUser = localStorage.getItem('bb_last_user');
   if(!TOKEN && !lastUser){ $('#auth').style.display='flex'; authScreen='splash'; renderAuth(); return; }
   if(!TOKEN && lastUser){ ME = JSON.parse(lastUser); $('#auth').style.display='flex'; pinMode='unlock'; renderAuth(); return; }
@@ -2339,11 +2374,21 @@ function handleKycPhotoUpload(event, type) {
       canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
       kycProg(type, 85, 'Compressing…');
       const dataUrl = kycToDataUrl(canvas);
-      window.kycImages[type] = dataUrl;
-      const preview = document.getElementById(type + 'Preview');
-      if (preview) { preview.src = dataUrl; preview.style.display = 'block'; }
-      kycProg(type, 100, '✓ Ready to send (' + kycKb(dataUrl) + ')', 'ok');
-      toast('Clear ' + type + ' photo uploaded.', 'ok', 2500);
+      kycProg(type, 92, 'Checking the photo…');
+      camAiPrecheck(dataUrl, type).then(function(res) {
+        if (res && res.ok === false) {
+          event.target.value = '';
+          window.kycImages[type] = null;
+          const pv = document.getElementById(type + 'Preview'); if (pv) { pv.removeAttribute('src'); pv.style.display = 'none'; }
+          kycProg(type, 100, '✗ ' + (res.message || 'Please retake this photo.'), 'err');
+          return toast(res.message || 'Please retake this photo.', 'err', 6000);
+        }
+        window.kycImages[type] = dataUrl;
+        const preview = document.getElementById(type + 'Preview');
+        if (preview) { preview.src = dataUrl; preview.style.display = 'block'; }
+        kycProg(type, 100, '✓ Ready to send (' + kycKb(dataUrl) + ')', 'ok');
+        toast('Clear ' + type + ' photo added.', 'ok', 2500);
+      });
     };
     image.onerror = function() { kycProg(type, 100, 'Could not read this photo. JPG or PNG only.', 'err'); toast('Could not read this image. Please try another photo (JPG or PNG).', 'err'); };
     image.src = reader.result;
@@ -2597,12 +2642,9 @@ let camTimer = null, camGood = 0, camPrev = null, camBusy = false, camFaceDetect
 const CAM_AUTO_NEEDED = 4;
 const camLimits = (type) => type === 'selfie' ? { minSide: 480, maxSide: 640 } : { minSide: 480, maxSide: 700 };   // ~1 second of consistently good frames
 
-function startCamera(type) {
-  if ((type === 'front' || type === 'back' || type === 'selfie') && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-    return startLiveCamera(type);
-  }
-  startNativeCamera(type);
-}
+/* Capture buttons open the phone's OWN camera app (best focus and quality). The in-page camera (startLiveCamera)
+   is kept in the file but is not used. */
+function startCamera(type) { startNativeCamera(type); }
 function startNativeCamera(type) {
   const inp = document.createElement('input');
   inp.type = 'file'; inp.accept = 'image/*';
@@ -3043,7 +3085,7 @@ function capturePhoto(auto) {
   `;
   }</script>
 <script>
-/* Live chat: loaded ONCE, shown ONLY on the logged-in Home dashboard */
+/* WhatsApp button: shown ONLY on the logged-in Home dashboard */
 
 /* Warm the image cache while the customer is on the login/sign-up screen, so the dashboard images appear instantly */
 window.addEventListener('load',function(){
@@ -3112,21 +3154,20 @@ document.addEventListener('visibilitychange',function(){ if(!document.hidden) re
 function syncChat(){
   try{
     var on = (typeof view!=='undefined' && view==='dashboard') && $('#app').classList.contains('on');
-    if(window.BiasharaChat) window.BiasharaChat.setVisible(on);
+    var f=document.getElementById('waFab'); if(f) f.classList.toggle('on',!!on);
   }catch(e){}
 }
-window.addEventListener('biashara-chat-ready', syncChat);
 (function(){
   var _rv = renderView;
   renderView = function(){ var r = _rv.apply(this, arguments); syncChat(); return r; };
 })();
 (function(){
-  var s=document.createElement('script');
-  s.src=API+'/chat-widget.js?v=2'; s.async=true;
-  s.setAttribute('data-api',API);
-  s.setAttribute('data-user-key','bb_last_user');
-  s.setAttribute('data-start-hidden','1');
-  document.body.appendChild(s);
+  var a=document.createElement('a');
+  a.id='waFab'; a.href='#'; a.setAttribute('aria-label','Chat with us on WhatsApp');
+  a.innerHTML=WA_ICON+'<span>WhatsApp</span>';
+  a.onclick=function(e){ e.preventDefault(); openSupportChat(); };
+  document.body.appendChild(a);
+  syncChat();
 })();
 </script>
 
