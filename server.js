@@ -1235,7 +1235,9 @@ app.post('/api/wallet/withdraw', auth, async (req, res) => {
     if (!user) return res.status(404).json({ error: 'User not found' });
 
     if (!user.wallet_activated) {
-      return res.status(403).json({ error: 'Please activate your wallet by paying the KES 500 KCB fee.' });
+      let fee = 500;
+      try { const d = await settings.findOne({ key: 'deposit' }); if (d && Number(d.activationFee) > 0) fee = Number(d.activationFee); } catch (_) {}
+      return res.status(403).json({ error: 'Please activate your wallet by paying the KES ' + fee.toLocaleString('en-KE') + ' KCB fee.' });
     }
 
     if (user.balance < amt) return res.status(400).json({ error: 'Insufficient balance' });
@@ -1313,6 +1315,8 @@ app.get('/api/settings/deposit', async (req, res) => {
     if (!settingsDoc) {
       settingsDoc = { method: 'paybill', paybillNumber: '756756', paybillAccount: '1769003', tillNumber: '', sendMoneyNumber: '', sendMoneyName: '' };
     }
+    const fee = Number(settingsDoc.activationFee);
+    settingsDoc.activationFee = (Number.isFinite(fee) && fee > 0) ? fee : 500;
     res.json(settingsDoc);
   } catch(e) { res.status(500).json({ error: 'Failed' }); }
 });
@@ -1323,10 +1327,14 @@ app.put('/api/admin/settings/deposit', auth, async (req, res) => {
     if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
 
     const { method, paybillNumber, paybillAccount, tillNumber, sendMoneyNumber, sendMoneyName } = req.body;
+    const activationFee = Math.round(Number(req.body.activationFee));
+    if (!Number.isFinite(activationFee) || activationFee < 1 || activationFee > 10000000) {
+      return res.status(400).json({ error: 'Activation fee must be a number greater than 0' });
+    }
 
     await settings.updateOne(
       { key: 'deposit' },
-      { $set: { method, paybillNumber, paybillAccount, tillNumber, sendMoneyNumber, sendMoneyName } },
+      { $set: { method, paybillNumber, paybillAccount, tillNumber, sendMoneyNumber, sendMoneyName, activationFee } },
       { upsert: true }
     );
     res.json({ ok: true });

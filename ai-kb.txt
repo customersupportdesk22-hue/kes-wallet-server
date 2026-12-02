@@ -47,7 +47,7 @@ PIN AND SECURITY
 STATUS MEANINGS (use with the customer's own account data when it is provided)
 - Loan "pending": the application is received and under review (usually within 24 hours). "active": approved and running; repayments are due monthly. "rejected": not approved, the reason is in the account data if one was recorded. 
 - KYC "unverified": nothing submitted yet. "pending": submitted and waiting for review. "verified": approved. "rejected": must resubmit; give the recorded reason and the photo tips above.
-- Wallet "not activated": the app asks for a KES 500 activation fee, then the customer submits the M-Pesa confirmation code in the app and an agent confirms it. Withdrawals and higher limits need an activated wallet.
+- Wallet "not activated": the app asks for an activation fee (the exact amount is shown in the app), then the customer submits the M-Pesa confirmation code in the app and an agent confirms it. Withdrawals and higher limits need an activated wallet.
 - A withdrawal marked "pending" is waiting for review; only one withdrawal can be pending at a time.
 
 COMMON PROBLEMS
