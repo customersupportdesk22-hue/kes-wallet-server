@@ -96,8 +96,8 @@ self.addEventListener('fetch', (event) => {
 // ================= PUSH NOTIFICATIONS =================
 self.addEventListener('push', (event) => {
   let d = {};
-  try { d = event.data ? event.data.json() : {}; } catch (_) { d = { title: 'Biashara Boost', body: event.data ? event.data.text() : '' }; }
-  const title = d.title || 'Biashara Boost';
+  try { d = event.data ? event.data.json() : {}; } catch (_) { d = { title: 'Biashara Loans', body: event.data ? event.data.text() : '' }; }
+  const title = d.title || 'Biashara Loans';
   event.waitUntil((async () => {
     // if the app is open, ask it to play its in-app chime too
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });

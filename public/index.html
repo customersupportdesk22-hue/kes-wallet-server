@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-<title>Biashara Boost Loans</title>
+<title>Biashara Loans</title>
 <link rel="icon" href="https://res.cloudinary.com/yvzp2mhd/image/upload/w_192,f_png/v1792674803/images.png" />
 <link rel="apple-touch-icon" href="https://res.cloudinary.com/yvzp2mhd/image/upload/w_192,f_png/v1792674803/images.png" />
 <link rel="preconnect" href="https://res.cloudinary.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<meta name="theme-color" content="#003B5C" />
+<meta name="theme-color" content="#0B3A5B" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -18,12 +18,12 @@
 <style>
   *{box-sizing:border-box;margin:0;padding:0; -webkit-tap-highlight-color: transparent; outline: none;}
   :root{
-    --bg:#F8F9FA;--surface:#ffffff;--surface-2:#F0F2F5;--surface-3:#E2E8F0;
+    --bg:#F5F8FA;--surface:#ffffff;--surface-2:#F0F2F5;--surface-3:#E2E8F0;
     --border:#E2E8F0;--border-2:#CBD5E1;--text:#1E293B;--muted:#64748B;
     --dim:#94A3B8;
-    --primary:#003B5C; --primary-light:#0A537D; --secondary:#4CAF50; --accent:#003B5C;
-    --gradient:linear-gradient(180deg, #003B5C 0%, #2E8B57 100%);
-    --gradient-top:linear-gradient(135deg, #003B5C 0%, #167a63 100%);
+    --primary:#0B3A5B; --primary-light:#124E78; --secondary:#22C55E; --accent:#0B3A5B;
+    --gradient:linear-gradient(180deg, #0B3A5B 0%, #072B45 100%);
+    --gradient-top:linear-gradient(135deg, #0B3A5B 0%, #072B45 100%);
     --radius:16px;--shadow:0 4px 12px rgba(0,0,0,.03);
     --font:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
   }
@@ -91,7 +91,7 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
 
 /* Premium Dark Wallet Card */
 .wallet-card{
-  background: linear-gradient(135deg, #003B5C 0%, #0A537D 100%);
+  background: linear-gradient(100deg, rgba(7,43,69,.95) 0%, rgba(11,58,91,.84) 55%, rgba(11,58,91,.58) 100%), url('/assets/kenyan-currency-wallet.jpg') center/cover no-repeat, #0B3A5B;
   border-radius:24px; padding:24px; margin:-25px 10px 20px 10px;
   box-shadow: 0 12px 32px rgba(0, 59, 92, 0.25);
   position:relative; z-index:10; color: #fff;
@@ -114,7 +114,7 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
   .bb-stat{background:#fff;border:1px solid var(--border);border-radius:16px;padding:15px;min-width:0;}
   .bb-stat-label{font-size:11px;color:var(--muted);font-weight:600;margin-bottom:7px;}
   .bb-stat-value{font-size:17px;font-weight:800;color:var(--text);overflow-wrap:anywhere;}
-  .bb-profile-hero{margin:18px 20px 20px;padding:24px 18px;text-align:center;border-radius:22px;background:linear-gradient(135deg,#003B5C,#0A537D 65%,#167a63);color:#fff;box-shadow:0 10px 25px rgba(0,59,92,.14);}
+  .bb-profile-hero{margin:18px 20px 20px;padding:24px 18px;text-align:center;border-radius:22px;background:linear-gradient(135deg,#0B3A5B,#124E78 65%,#124E78);color:#fff;box-shadow:0 10px 25px rgba(0,59,92,.14);}
   .bb-profile-avatar{width:88px;height:88px;border-radius:50%;margin:0 auto 12px;border:3px solid rgba(255,255,255,.8);overflow:hidden;display:grid;place-items:center;background:rgba(255,255,255,.18);font-size:28px;font-weight:800;}
   .bb-profile-avatar img{width:100%;height:100%;object-fit:cover;}
   .bb-detail-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:13px 0;border-bottom:1px solid var(--border);font-size:13px;}
@@ -262,7 +262,7 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
 /* The Submit Button */
 .bb-btn {
   width:100%; padding:18px; border-radius:14px;
-  background: linear-gradient(135deg, #003B5C 0%, #0A537D 100%);
+  background: linear-gradient(135deg, #0B3A5B 0%, #124E78 100%);
   color:#fff; font-weight:800; font-size:16px; margin-top:24px; border:none; 
   cursor:pointer; box-shadow: 0 8px 24px -8px rgba(0,59,92,0.5); transition: 0.2s;
 }
@@ -358,6 +358,22 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
   font-size: 13px;
   font-weight: 700;
                            }
+
+/* ---- v5 upgrade: install banner light + chat button never covers it; KYC progress bars ---- */
+body.bp-top #auth{padding-top:84px}
+body.bp-banner #lc-b{bottom:236px !important}
+body.bp-banner #lc-l{display:none !important}
+.kyc-notice{background:#FEF2F2;border:1.5px solid #FCA5A5;border-radius:16px;padding:16px;margin-bottom:16px;color:#7F1D1D}
+.kyc-notice b{display:block;font-size:14px;margin-bottom:6px}
+.kyc-notice ul{padding-left:18px;font-size:12.5px;line-height:1.65}
+.kyc-prog{height:7px;border-radius:6px;background:#E3EAF0;overflow:hidden;margin-top:10px}
+.kyc-prog i{display:block;height:100%;width:0;background:#22C55E;border-radius:6px;transition:width .2s ease}
+.kyc-prog.err i{background:#EF4444}
+.kyc-ptxt{font-size:11.5px;color:var(--muted);margin-top:5px;min-height:15px}
+.kyc-ptxt.ok{color:#15803D;font-weight:700}
+.kyc-ptxt.err{color:#B91C1C;font-weight:700}
+#kycUploadBox{display:none;position:fixed;inset:0;background:rgba(7,43,69,.88);z-index:100000;align-items:center;justify-content:center;padding:24px}
+#kycUploadBox .in{background:#fff;border-radius:20px;padding:24px;width:100%;max-width:360px;text-align:center}
 </style>
 </head><body><div id="auth">
   <div class="auth-wrap" id="authCard"></div>
@@ -530,8 +546,8 @@ let pinFirst = '';function renderAuth(){
         <div class="field"><label>County</label><select class="input" name="county" required style="width:100%;"><option value="">Select your county</option>
           <option>Baringo</option><option>Bomet</option><option>Bungoma</option><option>Busia</option><option>Elgeyo-Marakwet</option><option>Embu</option><option>Garissa</option><option>Homa Bay</option><option>Isiolo</option><option>Kajiado</option><option>Kakamega</option><option>Kericho</option><option>Kiambu</option><option>Kilifi</option><option>Kirinyaga</option><option>Kisii</option><option>Kisumu</option><option>Kitui</option><option>Kwale</option><option>Laikipia</option><option>Lamu</option><option>Machakos</option><option>Makueni</option><option>Mandera</option><option>Marsabit</option><option>Meru</option><option>Migori</option><option>Mombasa</option><option>Murang'a</option><option>Nairobi</option><option>Nakuru</option><option>Nandi</option><option>Narok</option><option>Nyamira</option><option>Nyandarua</option><option>Nyeri</option><option>Samburu</option><option>Siaya</option><option>Taita-Taveta</option><option>Tana River</option><option>Tharaka-Nithi</option><option>Trans Nzoia</option><option>Turkana</option><option>Uasin Gishu</option><option>Vihiga</option><option>Wajir</option><option>West Pokot</option>
         </select></div>
-        <div class="field"><label>Password</label><input class="input" name="password" type="password" minlength="8" placeholder="At least 8 characters" required/></div>
-        <div class="field"><label>Confirm Password</label><input class="input" name="confirmPassword" type="password" minlength="8" placeholder="Enter your password again" required/></div>
+        <div class="field"><label>Password</label><div style="position:relative;"><input class="input" name="password" type="password" minlength="8" placeholder="At least 8 characters" required style="padding-right:50px;"/><button type="button" class="pw-eye" data-eye aria-label="Show or hide password" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;font-size:19px;color:#5B6B7A;">👁</button></div></div>
+        <div class="field"><label>Confirm Password</label><div style="position:relative;"><input class="input" name="confirmPassword" type="password" minlength="8" placeholder="Enter your password again" required style="padding-right:50px;"/><button type="button" class="pw-eye" data-eye aria-label="Show or hide password" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;font-size:19px;color:#5B6B7A;">👁</button></div></div>
         
         <div style="background: var(--surface-2); border-radius: 16px; padding: 16px; margin-bottom: 20px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px;">
           <div style="display: flex; align-items: flex-start; gap: 12px;">
@@ -570,13 +586,15 @@ let pinFirst = '';function renderAuth(){
       ${authError?`<div style="color:var(--danger);font-size:13px;margin-bottom:14px;">${esc(authError)}</div>`:''}
       <form id="authForm" autocomplete="off">
         <div class="field"><label>Email address</label><input class="input" name="email" type="email" placeholder="you@example.com" required/></div>
-        <div class="field"><label>Password</label><input class="input" name="password" type="password" placeholder="••••••••" required/></div>
+        <div class="field"><label>Password</label><div style="position:relative;"><input class="input" name="password" type="password" placeholder="••••••••" required style="padding-right:50px;"/><button type="button" class="pw-eye" data-eye aria-label="Show or hide password" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;font-size:19px;color:#5B6B7A;">👁</button></div></div>
         <button class="btn btn-primary btn-block" type="submit" style="margin-top:20px;padding:16px;border-radius:14px;">Sign In</button>
       </form>`;
     lucide.createIcons();
     return;
   }
       }$('#authCard').addEventListener('click', e=>{
+  const eye = e.target.closest('[data-eye]');
+  if (eye) { const inp = eye.parentElement.querySelector('input'); const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; eye.textContent = show ? '🙈' : '👁'; return; }
   const go = e.target.closest('[data-go]');
   if (go){ authScreen=go.dataset.go; authError=''; renderAuth(); return; }
   const key = e.target.closest('[data-pin]');
@@ -1028,7 +1046,7 @@ ${activeLoan ? `
   <div class="card" style="padding:0; overflow:hidden; border:none; box-shadow: 0 8px 24px rgba(0,0,0,0.08); margin-bottom: 16px;">
     
     <!-- Premium Gradient Header -->
-    <div style="background: linear-gradient(135deg, #003B5C 0%, #0A537D 100%); padding: 20px; color: #fff;">
+    <div style="background: linear-gradient(135deg, #0B3A5B 0%, #124E78 100%); padding: 20px; color: #fff;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
         <span style="font-size:13px; font-weight:600; opacity:0.9;">Loan Amount</span>
         <span style="font-size:11px; font-weight:800; background:rgba(255,255,255,0.2); padding:4px 10px; border-radius:20px; backdrop-filter:blur(4px);">${l.status.toUpperCase()}</span>
@@ -1157,7 +1175,7 @@ function viewKyc(){
   const idNumber = window.pendingKycId || '';
   return `
     <div style="max-width:760px;margin:0 auto;padding:18px 16px 36px;">
-      <div style="background:linear-gradient(135deg,#003B5C,#075985);color:#fff;border-radius:20px;padding:24px 20px;margin-bottom:18px;box-shadow:0 10px 28px rgba(0,59,92,.16);">
+      <div style="background:linear-gradient(135deg,#0B3A5B,#124E78);color:#fff;border-radius:20px;padding:24px 20px;margin-bottom:18px;box-shadow:0 10px 28px rgba(0,59,92,.16);">
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
           <div style="width:48px;height:48px;border-radius:15px;background:rgba(255,255,255,.16);display:grid;place-items:center;"><i data-lucide="shield-check" style="width:25px;height:25px;"></i></div>
           <div><div style="font-size:20px;font-weight:850;">Verify your identity</div><div style="font-size:12px;opacity:.85;margin-top:3px;">Secure identity confirmation</div></div>
@@ -1166,9 +1184,10 @@ function viewKyc(){
         <div style="display:flex;gap:7px;margin-top:20px;">
           <span style="height:5px;flex:1;border-radius:8px;background:rgba(255,255,255,.95);"></span><span style="height:5px;flex:1;border-radius:8px;background:rgba(255,255,255,.65);"></span><span style="height:5px;flex:1;border-radius:8px;background:rgba(255,255,255,.35);"></span>
         </div>
-        <div style="font-size:11px;opacity:.8;margin-top:8px;">Personal details · ID photos · Selfie</div>
+        <div style="font-size:11px;opacity:.8;margin-top:8px;">Personal details · ID photos · Selfie · KRA</div>
       </div>
       ${pending ? `<div class="card" style="padding:22px;text-align:center;"><i data-lucide="clock" style="width:38px;height:38px;color:#D97706;margin-bottom:10px;"></i><h3 style="margin:0 0 7px;">Verification under review</h3><p style="color:var(--muted);font-size:13px;line-height:1.6;">Your documents have been submitted. Please wait for the review outcome.</p><button class="btn btn-primary btn-block" data-nav="settings">Back to account</button></div>` : verified ? `<div class="card" style="padding:22px;text-align:center;"><i data-lucide="badge-check" style="width:42px;height:42px;color:#16A34A;margin-bottom:10px;"></i><h3 style="margin:0 0 7px;">Identity verified</h3><p style="color:var(--muted);font-size:13px;">Your identity has already been confirmed.</p><button class="btn btn-primary btn-block" data-nav="settings">Back to account</button></div>` : `
+      <div class="kyc-notice"><b>⚠️ Important notice: documents are mandatory</b><ul><li>You must <b style="display:inline">capture or upload clear documents</b>: ID front, ID back, selfie and KRA PIN certificate.</li><li>Business loans cannot be approved without a valid <b style="display:inline">KRA PIN</b>.</li><li>Photos must be sharp, in good light, flat, with all 4 corners visible and no glare.</li><li>Blurry, cropped or fake documents will be rejected.</li></ul></div>
       <div class="card" style="padding:20px;margin-bottom:16px;">
         <div style="font-size:15px;font-weight:800;margin-bottom:4px;">1. Personal details</div><div style="font-size:12px;color:var(--muted);margin-bottom:18px;">Enter your details exactly as they appear on your National ID.</div>
         <div class="bb-form-group" style="margin-bottom:14px;"><label for="kycFullName">Full name</label><input type="text" id="kycFullName" value="${esc(fullName)}" autocomplete="name" placeholder="As shown on your ID" style="width:100%;padding:13px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);"></div>
@@ -1178,21 +1197,21 @@ function viewKyc(){
         <div style="font-size:15px;font-weight:800;margin-bottom:4px;">2. Capture your National ID</div><div style="font-size:12px;color:var(--muted);margin-bottom:15px;">Take both photos in good lighting. Make sure all text and edges are visible.</div>
         <div style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:12px;padding:13px;display:flex;gap:10px;margin-bottom:16px;"><i data-lucide="sun" style="color:#C2410C;flex-shrink:0;width:19px;height:19px;"></i><div style="font-size:12px;color:#9A3412;line-height:1.55;"><b>Photo quality tips</b><br>Place your ID on a flat, plain surface. Use bright, even light and avoid glare, shadows, blur or cropped edges.</div></div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;">
-          <div style="border:1px solid var(--border);border-radius:14px;padding:13px;"><div style="font-weight:750;font-size:13px;margin-bottom:10px;">National ID — Front</div><button type="button" onclick="startCamera('front')" class="btn btn-ghost btn-block" style="border:1px dashed var(--primary);"> <i data-lucide="camera"></i> Capture front</button><label class="btn btn-ghost btn-block" for="kycFrontUpload" style="display:block;margin-top:8px;text-align:center;">Upload from gallery</label><input id="kycFrontUpload" type="file" accept="image/*" style="display:none;" onchange="handleKycPhotoUpload(event,'front')"><img id="frontPreview" alt="Front of ID preview" style="width:100%;max-height:180px;object-fit:contain;display:none;margin-top:10px;border-radius:9px;"></div>
-          <div style="border:1px solid var(--border);border-radius:14px;padding:13px;"><div style="font-weight:750;font-size:13px;margin-bottom:10px;">National ID — Back</div><button type="button" onclick="startCamera('back')" class="btn btn-ghost btn-block" style="border:1px dashed var(--primary);"><i data-lucide="camera"></i> Capture back</button><label class="btn btn-ghost btn-block" for="kycBackUpload" style="display:block;margin-top:8px;text-align:center;">Upload from gallery</label><input id="kycBackUpload" type="file" accept="image/*" style="display:none;" onchange="handleKycPhotoUpload(event,'back')"><img id="backPreview" alt="Back of ID preview" style="width:100%;max-height:180px;object-fit:contain;display:none;margin-top:10px;border-radius:9px;"></div>
+          <div style="border:1px solid var(--border);border-radius:14px;padding:13px;"><div style="font-weight:750;font-size:13px;margin-bottom:10px;">National ID — Front</div><button type="button" onclick="startCamera('front')" class="btn btn-ghost btn-block" style="border:1px dashed var(--primary);"> <i data-lucide="camera"></i> Capture front</button><label class="btn btn-ghost btn-block" for="kycFrontUpload" style="display:block;margin-top:8px;text-align:center;">Upload from gallery</label><input id="kycFrontUpload" type="file" accept="image/*" style="display:none;" onchange="handleKycPhotoUpload(event,'front')"><img id="frontPreview" alt="Front of ID preview" style="width:100%;max-height:180px;object-fit:contain;display:none;margin-top:10px;border-radius:9px;"><div class="kyc-prog" id="prog-front"><i></i></div><div class="kyc-ptxt" id="ptxt-front">Required: not added yet</div></div>
+          <div style="border:1px solid var(--border);border-radius:14px;padding:13px;"><div style="font-weight:750;font-size:13px;margin-bottom:10px;">National ID — Back</div><button type="button" onclick="startCamera('back')" class="btn btn-ghost btn-block" style="border:1px dashed var(--primary);"><i data-lucide="camera"></i> Capture back</button><label class="btn btn-ghost btn-block" for="kycBackUpload" style="display:block;margin-top:8px;text-align:center;">Upload from gallery</label><input id="kycBackUpload" type="file" accept="image/*" style="display:none;" onchange="handleKycPhotoUpload(event,'back')"><img id="backPreview" alt="Back of ID preview" style="width:100%;max-height:180px;object-fit:contain;display:none;margin-top:10px;border-radius:9px;"><div class="kyc-prog" id="prog-back"><i></i></div><div class="kyc-ptxt" id="ptxt-back">Required: not added yet</div></div>
         </div>
       </div>
       <div class="card" style="padding:20px;margin-bottom:16px;">
         <div style="font-size:15px;font-weight:800;margin-bottom:4px;">3. Take a live selfie</div><div style="font-size:12px;color:var(--muted);margin-bottom:14px;">Use the front camera. Keep your face centered, visible and well lit.</div>
-        <button type="button" onclick="startCamera('selfie')" class="btn btn-ghost btn-block" style="border:1px dashed var(--primary);"><i data-lucide="user-round"></i> Take selfie</button><label class="btn btn-ghost btn-block" for="kycSelfieUpload" style="display:block;margin-top:8px;text-align:center;">Upload selfie from gallery</label><input id="kycSelfieUpload" type="file" accept="image/*" style="display:none;" onchange="handleKycPhotoUpload(event,'selfie')"><img id="selfiePreview" alt="Selfie preview" style="width:100%;max-height:220px;object-fit:contain;display:none;margin-top:12px;border-radius:12px;">
+        <button type="button" onclick="startCamera('selfie')" class="btn btn-ghost btn-block" style="border:1px dashed var(--primary);"><i data-lucide="user-round"></i> Take selfie</button><label class="btn btn-ghost btn-block" for="kycSelfieUpload" style="display:block;margin-top:8px;text-align:center;">Upload selfie from gallery</label><input id="kycSelfieUpload" type="file" accept="image/*" style="display:none;" onchange="handleKycPhotoUpload(event,'selfie')"><img id="selfiePreview" alt="Selfie preview" style="width:100%;max-height:220px;object-fit:contain;display:none;margin-top:12px;border-radius:12px;"><div class="kyc-prog" id="prog-selfie"><i></i></div><div class="kyc-ptxt" id="ptxt-selfie">Required: not added yet</div>
       </div>
       <div class="card" style="padding:20px;margin-bottom:16px;">
-        <div style="font-size:15px;font-weight:800;margin-bottom:4px;">4. KRA details <span style="font-size:11px;color:var(--secondary);font-weight:700;">OPTIONAL</span></div>
-        <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:14px;">If you have a KRA PIN, enter it or upload your KRA certificate. You can leave this section empty and continue.</div>
-        <div class="bb-form-group" style="margin-bottom:12px;"><label for="kycKraPin">KRA PIN (optional)</label><input type="text" id="kycKraPin" autocomplete="off" placeholder="e.g. A001234567Z" style="width:100%;padding:13px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);text-transform:uppercase;"></div>
-        <label class="btn btn-ghost btn-block" for="kycKraCertificate" style="display:block;text-align:center;">Upload KRA certificate (PDF or image)</label>
+        <div style="font-size:15px;font-weight:800;margin-bottom:4px;">4. KRA details <span style="font-size:11px;color:#B91C1C;font-weight:700;">REQUIRED</span></div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:14px;">Business loans require your KRA PIN. Enter it exactly as on your certificate, then capture or upload a clear copy of the KRA PIN certificate.</div>
+        <div class="bb-form-group" style="margin-bottom:12px;"><label for="kycKraPin">KRA PIN (required)</label><input type="text" id="kycKraPin" autocomplete="off" placeholder="e.g. A001234567Z" style="width:100%;padding:13px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);text-transform:uppercase;"></div>
+        <button type="button" onclick="startCamera('kra')" class="btn btn-ghost btn-block" style="border:1px dashed var(--primary);margin-bottom:8px;"><i data-lucide="camera"></i> Capture KRA certificate</button><label class="btn btn-ghost btn-block" for="kycKraCertificate" style="display:block;text-align:center;">Upload KRA certificate (PDF or image)</label>
         <input id="kycKraCertificate" type="file" accept="application/pdf,image/*" style="display:none;" onchange="handleKraCertificateUpload(event)">
-        <div id="kycKraFileName" style="font-size:12px;color:var(--muted);margin-top:8px;">No certificate selected</div>
+        <div id="kycKraFileName" style="font-size:12px;color:var(--muted);margin-top:8px;">No certificate selected</div><img id="kraPreview" alt="KRA certificate preview" style="width:100%;max-height:180px;object-fit:contain;display:none;margin-top:10px;border-radius:9px;"><div class="kyc-prog" id="prog-kra"><i></i></div><div class="kyc-ptxt" id="ptxt-kra">Required: not added yet</div>
       </div>
       <div style="font-size:11px;color:var(--muted);line-height:1.6;text-align:center;margin:14px 8px;">By submitting, you agree to our <a href="/privacy.html" target="_blank" style="color:var(--primary);text-decoration:underline;">Privacy Policy</a>. Your details will be used for identity verification.</div>
       <button id="kycSubmitBtn" class="btn btn-primary btn-block" style="padding:16px;border-radius:13px;font-size:15px;"><i data-lucide="shield-check"></i> Submit for verification</button>
@@ -1985,7 +2004,7 @@ function viewActivationWallet() {
   }
   return `
     <div style="max-width:620px;margin:0 auto;padding:18px 16px 34px;">
-      <div style="background:linear-gradient(135deg,#003B5C 0%,#0A537D 65%,#167A63 100%);border-radius:22px;padding:24px 20px;color:#fff;box-shadow:0 12px 28px rgba(0,59,92,.16);">
+      <div style="background:linear-gradient(135deg,#0B3A5B 0%,#124E78 65%,#167A63 100%);border-radius:22px;padding:24px 20px;color:#fff;box-shadow:0 12px 28px rgba(0,59,92,.16);">
         <div style="width:54px;height:54px;border-radius:16px;background:rgba(255,255,255,.15);display:grid;place-items:center;margin-bottom:16px;"><i data-lucide="wallet" style="width:28px;height:28px;"></i></div>
         <div style="font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.8;">Wallet activation</div>
         <h3 style="font-size:25px;line-height:1.2;font-weight:800;margin:7px 0 9px;">Unlock your Biashara Wallet</h3>
@@ -2174,7 +2193,7 @@ function viewReceipt(){
       <div style="padding: 0; overflow: hidden; border-radius: 20px; background: #fff; border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0,0,0,0.08);">
         
         <!-- Receipt Header -->
-        <div style="background: #003B5C; padding: 24px; text-align: center; color: white;">
+        <div style="background: #0B3A5B; padding: 24px; text-align: center; color: white;">
           <div style="font-size: 20px; font-weight: 800; letter-spacing: 1px;">BIASHARA BOOST</div>
           <div style="font-size: 13px; opacity: 0.8; margin-top: 4px;">Official Transaction Receipt</div>
         </div>
@@ -2248,6 +2267,20 @@ function kycImageIsBlurry(image) {
   return variance < 55;
 }
 
+/* shrink to <= ~450 KB so uploads succeed on slow 4G */
+function kycToDataUrl(canvas) {
+  let q = 0.8, out = canvas.toDataURL('image/jpeg', q);
+  while (out.length * 0.75 > 450 * 1024 && q > 0.4) { q -= 0.08; out = canvas.toDataURL('image/jpeg', q); }
+  return out;
+}
+function kycProg(t, pct, text, state) {
+  const bar = document.querySelector('#prog-' + t + ' i'), box = document.getElementById('prog-' + t), tx = document.getElementById('ptxt-' + t);
+  if (bar) bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+  if (box) box.classList.toggle('err', state === 'err');
+  if (tx) { tx.textContent = text || ''; tx.className = 'kyc-ptxt' + (state ? ' ' + state : ''); }
+}
+function kycKb(dataUrl) { return Math.round(dataUrl.length * 0.75 / 1024) + ' KB'; }
+
 function handleKycPhotoUpload(event, type) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
@@ -2260,11 +2293,16 @@ function handleKycPhotoUpload(event, type) {
     return toast('Image is too large. Choose a photo under 12 MB.', 'err', 4500);
   }
   const reader = new FileReader();
+  kycProg(type, 5, 'Reading photo…');
+  reader.onprogress = function(ev) { if (ev.lengthComputable) kycProg(type, 5 + (ev.loaded / ev.total) * 40, 'Reading photo…'); };
   reader.onload = function() {
     const image = new Image();
     image.onload = function() {
+      kycProg(type, 60, 'Checking clarity…');
       if (kycImageIsBlurry(image)) {
         event.target.value = '';
+        window.kycImages[type] = null;
+        kycProg(type, 100, 'Blurry. Choose a sharper photo or retake it.', 'err');
         return toast('This photo looks blurry. Please choose a sharper photo or retake it in good light.', 'err', 5500);
       }
       const canvas = document.createElement('canvas');
@@ -2273,13 +2311,15 @@ function handleKycPhotoUpload(event, type) {
       canvas.width = Math.round(image.naturalWidth * scale);
       canvas.height = Math.round(image.naturalHeight * scale);
       canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+      kycProg(type, 85, 'Compressing…');
+      const dataUrl = kycToDataUrl(canvas);
       window.kycImages[type] = dataUrl;
       const preview = document.getElementById(type + 'Preview');
       if (preview) { preview.src = dataUrl; preview.style.display = 'block'; }
+      kycProg(type, 100, '✓ Ready to send (' + kycKb(dataUrl) + ')', 'ok');
       toast('Clear ' + type + ' photo uploaded.', 'ok', 2500);
     };
-    image.onerror = function() { toast('Could not read this image. Please try another photo.', 'err'); };
+    image.onerror = function() { kycProg(type, 100, 'Could not read this photo. JPG or PNG only.', 'err'); toast('Could not read this image. Please try another photo (JPG or PNG).', 'err'); };
     image.src = reader.result;
   };
   reader.readAsDataURL(file);
@@ -2288,18 +2328,67 @@ function handleKycPhotoUpload(event, type) {
 function handleKraCertificateUpload(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
-  const allowed = file.type === 'application/pdf' || (file.type && file.type.startsWith('image/'));
+  const isPdf = file.type === 'application/pdf';
+  const allowed = isPdf || (file.type && file.type.startsWith('image/'));
   if (!allowed) { event.target.value = ''; return toast('Please choose a PDF or image certificate.', 'err'); }
-  if (file.size > 5 * 1024 * 1024) { event.target.value = ''; return toast('KRA certificate must be under 5 MB.', 'err'); }
-  const reader = new FileReader();
-  reader.onload = function() {
-    window.pendingKraCertificate = { fileName: file.name, mimeType: file.type, data: reader.result };
-    const label = document.getElementById('kycKraFileName');
+  if (file.size > 12 * 1024 * 1024) { event.target.value = ''; return toast('KRA certificate must be under 12 MB.', 'err'); }
+  const label = document.getElementById('kycKraFileName');
+  const done = function(dataUrl) {
+    window.pendingKraCertificate = { fileName: file.name, mimeType: isPdf ? 'application/pdf' : 'image/jpeg', data: dataUrl };
     if (label) label.textContent = file.name;
+    const pv = document.getElementById('kraPreview');
+    if (pv) { if (isPdf) pv.style.display = 'none'; else { pv.src = dataUrl; pv.style.display = 'block'; } }
+    kycProg('kra', 100, '✓ Ready to send (' + kycKb(dataUrl) + ')', 'ok');
     toast('KRA certificate attached.', 'ok', 2500);
   };
-  reader.onerror = function() { toast('Could not read the KRA certificate.', 'err'); };
+  const reader = new FileReader();
+  kycProg('kra', 5, 'Reading file…');
+  reader.onprogress = function(ev) { if (ev.lengthComputable) kycProg('kra', 5 + (ev.loaded / ev.total) * 60, 'Reading file…'); };
+  reader.onload = function() {
+    if (isPdf) return done(reader.result);
+    const image = new Image();
+    image.onload = function() {
+      const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(image.naturalWidth * scale); c.height = Math.round(image.naturalHeight * scale);
+      c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
+      done(kycToDataUrl(c));
+    };
+    image.onerror = function() { kycProg('kra', 100, 'Could not read this file.', 'err'); };
+    image.src = reader.result;
+  };
+  reader.onerror = function() { kycProg('kra', 100, 'Could not read the file.', 'err'); toast('Could not read the KRA certificate.', 'err'); };
   reader.readAsDataURL(file);
+}
+
+/* Upload with a real progress bar (fetch cannot report upload progress). Long timeout for slow 4G. */
+function kycUploadXhr(path, bodyObj, onProgress) {
+  return new Promise(function(resolve, reject) {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', API + path);
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    if (TOKEN) xhr.setRequestHeader('Authorization', 'Bearer ' + TOKEN);
+    xhr.timeout = 180000;
+    xhr.upload.onprogress = function(ev) { if (ev.lengthComputable) onProgress(ev.loaded / ev.total); };
+    xhr.onload = function() {
+      let data = {}; try { data = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(data);
+      let msg = data.error || ('Request failed (' + xhr.status + ').');
+      if (xhr.status === 413) msg = 'Files are too large for the server. Please retake the photos closer and try again.';
+      const e = new Error(msg); e.data = data; e.status = xhr.status; reject(e);
+    };
+    xhr.onerror = function() { reject(new Error('Connection lost while uploading. Your photos are saved, tap Submit to retry.')); };
+    xhr.ontimeout = function() { reject(new Error('Upload timed out on a slow network. Your photos are saved, tap Submit to retry.')); };
+    xhr.send(JSON.stringify(bodyObj));
+  });
+}
+function kycShowUploadBox(on) {
+  let b = document.getElementById('kycUploadBox');
+  if (!b) {
+    b = document.createElement('div'); b.id = 'kycUploadBox';
+    b.innerHTML = '<div class="in"><div style="font-size:17px;font-weight:800;color:#0B3A5B;">Uploading your documents</div><div style="font-size:12.5px;color:#5B6B7A;margin:6px 0 14px;">Keep this screen open until it finishes.</div><div class="kyc-prog" style="height:12px;margin:0"><i id="kycUpBar"></i></div><div id="kycUpPct" style="font-weight:800;font-size:22px;margin-top:12px;color:#0B3A5B;">0%</div></div>';
+    document.body.appendChild(b);
+  }
+  b.style.display = on ? 'flex' : 'none';
 }
 document.addEventListener('click', async function(e) {
   const btn = e.target.closest('#kycSubmitBtn');
@@ -2312,17 +2401,35 @@ document.addEventListener('click', async function(e) {
   if (!fullName || !idNumber) return toast('Please enter your Name and ID Number.', 'err', 4000);
   const kraPin = (document.getElementById('kycKraPin')?.value || '').trim().toUpperCase();
   const kraCertificate = window.pendingKraCertificate || null;
+  if (!/^[AP]\d{9}[A-Z]$/.test(kraPin)) return toast('KRA PIN is required. Format: A123456789Z (letter, 9 digits, letter).', 'err', 5500);
+  if (!kraCertificate) return toast('KRA PIN certificate is required. Capture it or upload it.', 'err', 5500);
   const originalText = btn.innerHTML;
   btn.innerHTML = 'Uploading securely...'; btn.disabled = true;
   try {
-    const data = await api('/api/kyc/submit', { method: 'POST', body: { idFrontPhoto: window.kycImages.front, idBackPhoto: window.kycImages.back, selfiePhoto: window.kycImages.selfie, fullName, idNumber, kraPin: kraPin || null, kraCertificate: kraCertificate || null } });
+    const payload = { idFrontPhoto: window.kycImages.front, idBackPhoto: window.kycImages.back, selfiePhoto: window.kycImages.selfie, fullName, idNumber, kraPin, kraCertificate };
+    /* each document's bar fills as its share of the upload goes through */
+    const parts = [['front', payload.idFrontPhoto.length], ['back', payload.idBackPhoto.length], ['selfie', payload.selfiePhoto.length], ['kra', kraCertificate.data.length]];
+    const total = parts.reduce((a, p) => a + p[1], 0);
+    parts.forEach(p => kycProg(p[0], 0, 'Waiting to upload…'));
+    kycShowUploadBox(true);
+    const data = await kycUploadXhr('/api/kyc/submit', payload, function(frac) {
+      const sent = frac * total; let acc = 0;
+      parts.forEach(function(p) {
+        const pct = Math.max(0, Math.min(1, (sent - acc) / p[1])) * 100; acc += p[1];
+        kycProg(p[0], pct, pct >= 100 ? '✓ Sent' : 'Uploading ' + Math.round(pct) + '%', pct >= 100 ? 'ok' : '');
+      });
+      const bar = document.getElementById('kycUpBar'), pc = document.getElementById('kycUpPct');
+      if (bar) bar.style.width = Math.round(frac * 100) + '%'; if (pc) pc.textContent = Math.round(frac * 100) + '%';
+    });
     if (data.ok) {
       showSuccess('Verification submitted', 'Your identity documents have been submitted successfully and are now under review.');
       if (ME) { ME.kyc_status = 'pending'; ME.selfie = window.kycImages.selfie; }
       window.kycImages = { front: null, back: null, selfie: null };
+      window.pendingKraCertificate = null;
       navigate('dashboard');
     }
   } catch (err) {
+    ['front','back','selfie','kra'].forEach(t => { const x = document.getElementById('ptxt-' + t); if (x && /Uploading|Waiting/.test(x.textContent)) kycProg(t, 100, 'Not sent. Tap Submit to retry.', 'err'); });
     if (err.data && err.data.code === 'KYC_PHOTO_REJECTED' && Array.isArray(err.data.issues)) {
       // Server says some photos are not a valid / readable ID: clear them and tell the customer exactly what to fix
       const slot = { idFrontPhoto: 'front', idBackPhoto: 'back', selfiePhoto: 'selfie' };
@@ -2340,6 +2447,7 @@ document.addEventListener('click', async function(e) {
       navigate('settings');
     }
   } finally {
+    kycShowUploadBox(false);
     btn.innerHTML = originalText; btn.disabled = false;
   }
 });
@@ -2447,7 +2555,7 @@ let currentCaptureType = null;
 async function startCamera(type) {
     currentCaptureType = type;
     document.getElementById('cameraTitle').innerText = 
-        type === 'front' ? 'Scan ID Front' : (type === 'back' ? 'Scan ID Back' : 'Take Selfie');
+        type === 'front' ? 'Scan ID Front' : (type === 'back' ? 'Scan ID Back' : (type === 'kra' ? 'Capture KRA Certificate' : 'Take Selfie'));
     
     const overlay = document.getElementById('cameraOverlay');
     const video = document.getElementById('cameraVideo');
@@ -2492,10 +2600,17 @@ function capturePhoto() {
       toast(`The ${currentCaptureType} photo looks blurry. Hold steady, improve the lighting and try again.`, 'err', 5000);
       return;
     }
-    const compressedBase64 = canvas.toDataURL('image/jpeg', 0.78);
-    window.kycImages[currentCaptureType] = compressedBase64;
+    const sc = Math.min(1, 1600 / Math.max(canvas.width, canvas.height));
+    let out = canvas;
+    if (sc < 1) { out = document.createElement('canvas'); out.width = Math.round(canvas.width * sc); out.height = Math.round(canvas.height * sc); out.getContext('2d').drawImage(canvas, 0, 0, out.width, out.height); }
+    const compressedBase64 = kycToDataUrl(out);
+    if (currentCaptureType === 'kra') {
+      window.pendingKraCertificate = { fileName: 'kra-certificate.jpg', mimeType: 'image/jpeg', data: compressedBase64 };
+      const lb = document.getElementById('kycKraFileName'); if (lb) lb.textContent = 'kra-certificate.jpg (captured)';
+    } else window.kycImages[currentCaptureType] = compressedBase64;
     const preview = document.getElementById(currentCaptureType + 'Preview');
     if (preview) { preview.src = compressedBase64; preview.style.display = 'block'; }
+    kycProg(currentCaptureType, 100, '✓ Ready to send (' + kycKb(compressedBase64) + ')', 'ok');
     toast(`Clear ${currentCaptureType} photo captured!`, 'ok', 2000);
     stopCamera();
   };
@@ -2607,7 +2722,7 @@ function capturePhoto() {
       </div>
 
       <div class="bb-loans-body" style="padding: 10px 0;">
-        <div style="background:linear-gradient(135deg,#003B5C,#0A537D);color:#fff;border-radius:18px;padding:20px;margin:0 0 18px;box-shadow:0 10px 26px rgba(0,59,92,.18);">
+        <div style="background:linear-gradient(135deg,#0B3A5B,#124E78);color:#fff;border-radius:18px;padding:20px;margin:0 0 18px;box-shadow:0 10px 26px rgba(0,59,92,.18);">
           <div style="font-size:11px;font-weight:800;letter-spacing:1.3px;opacity:.82;">BIASHARA BOOST • BUSINESS FINANCE</div>
           <h2 style="font-size:22px;line-height:1.25;margin:9px 0 7px;color:#fff;">Grow your business with the right support</h2>
           <p style="font-size:13px;line-height:1.6;margin:0;opacity:.9;">Explore an estimated repayment, then submit your business details for review. Approval and final terms are subject to eligibility checks.</p>
@@ -2626,8 +2741,8 @@ function capturePhoto() {
           </div>
           <div style="background:linear-gradient(135deg,#EFF6FF,#F8FAFC);border:1px solid #D7E5F2;padding:17px;border-radius:14px;margin-top:16px;">
             <div style="font-size:11px;color:#526579;font-weight:800;letter-spacing:.6px;margin-bottom:12px;">YOUR ESTIMATED REPAYMENT</div>
-            <div style="display:flex;justify-content:space-between;gap:12px;font-size:13px;margin-bottom:10px;font-weight:600;color:#334155;"><span>Estimated monthly payment</span><b id="bbMonthly" style="color:#003B5C;">KES 0</b></div>
-            <div style="display:flex;justify-content:space-between;gap:12px;font-size:14px;font-weight:800;color:#003B5C;border-top:1px solid #D7E5F2;padding-top:12px;"><span>Estimated total repayment</span><span id="bbTotal">KES 0</span></div>
+            <div style="display:flex;justify-content:space-between;gap:12px;font-size:13px;margin-bottom:10px;font-weight:600;color:#334155;"><span>Estimated monthly payment</span><b id="bbMonthly" style="color:#0B3A5B;">KES 0</b></div>
+            <div style="display:flex;justify-content:space-between;gap:12px;font-size:14px;font-weight:800;color:#0B3A5B;border-top:1px solid #D7E5F2;padding-top:12px;"><span>Estimated total repayment</span><span id="bbTotal">KES 0</span></div>
             <p style="font-size:10.5px;line-height:1.5;color:#64748B;margin:12px 0 0;">Illustration only, based on an assumed 10% annual rate. This is not a quotation, offer or promise of approval. The actual interest rate, total cost of credit, all fees, taxes and repayment schedule must be disclosed in writing and accepted by you before any loan agreement is concluded.</p>
           </div>
           <button type="button" class="bb-btn" style="margin-top:16px;" onclick="document.querySelector('[data-bb-tab=apply]').click()">Continue to application</button>
@@ -2864,8 +2979,10 @@ window.addEventListener('biashara-chat-ready', syncChat);
   }
   /* Automatic notification prompt: a friendly sheet with a button (a real tap, so browsers/iPhone always allow the native prompt).
      Shown after every login until the customer allows; "Not now" snoozes it for 6 hours. Then the install banner follows. */
-  function askPermission(done){
+  var asking = false;
+  function askPermission(done, force){
     done = done || function(){};
+    if (asking) return done();   // a prompt is already on screen
     try {
       if (!('Notification' in window)) return done();                       // e.g. iPhone Safari tab: install first, then it works
       if (Notification.permission === 'granted') { subscribe(); return done(); }
@@ -2875,32 +2992,54 @@ window.addEventListener('biashara-chat-ready', syncChat);
         return done();
       }
       var snooze = +(localStorage.getItem('bp_notif_snooze') || 0);
-      if (Date.now() - snooze < 6 * 36e5 || document.getElementById('bpNotif')) return done();
-      var b = document.createElement('div'); b.id = 'bpNotif';
-      b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;background:#fff;color:#0f172a;border-radius:16px;padding:16px;box-shadow:0 10px 32px rgba(0,0,0,.35);font-size:14px;';
-      b.innerHTML = '<div style="font-weight:800;font-size:16px;">🔔 Turn on notifications</div><div style="color:#475569;margin:6px 0 12px;line-height:1.45;">Get an instant alert with sound when your loan, KYC, deposit or withdrawal is approved.</div><div style="display:flex;gap:8px;"><button id="bpNotifGo" style="flex:1;padding:12px;border:0;border-radius:10px;background:#003B5C;color:#fff;font-weight:800;">Allow notifications</button><button id="bpNotifNo" style="padding:12px 14px;border:0;border-radius:10px;background:#e2e8f0;color:#334155;">Not now</button></div>';
-      document.body.appendChild(b);
-      var close = function(){ b.remove(); done(); };
-      b.querySelector('#bpNotifGo').onclick = function(){
-        Notification.requestPermission().then(function(p){ if (p === 'granted') subscribe(); }).catch(function(){}).finally(close);
-      };
-      b.querySelector('#bpNotifNo').onclick = function(){ localStorage.setItem('bp_notif_snooze', Date.now()); close(); };
+      if (!force && Date.now() - snooze < 6 * 36e5) return done();
+      /* Show the browser's own "Allow Chrome to send you notifications?" dialog straight away */
+      asking = true;
+      var finished = false, fin = function(){ if (finished) return; finished = true; asking = false; done(); };
+      var handle = function(p){ if (p === 'granted') subscribe(); else if (p === 'default') localStorage.setItem('bp_notif_snooze', Date.now()); fin(); };
+      try {
+        var r = Notification.requestPermission(handle);
+        if (r && r.then) r.then(handle).catch(fin);
+      } catch (e) { fallbackSheet(fin); }
     } catch (e) { done(); }
+  }
+  /* only used where a browser refuses the direct prompt (needs a tap first, e.g. iPhone home-screen app) */
+  function fallbackSheet(done){
+    if (document.getElementById('bpNotif')) return done();
+    var b = document.createElement('div'); b.id = 'bpNotif';
+    b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:9999;background:#fff;color:#0f172a;border-radius:16px;padding:16px;box-shadow:0 10px 32px rgba(0,0,0,.35);font-size:14px;';
+    b.innerHTML = '<div style="font-weight:800;font-size:16px;">🔔 Turn on notifications</div><div style="color:#475569;margin:6px 0 12px;line-height:1.45;">Get an instant alert with sound when your loan, KYC, deposit or withdrawal is approved.</div><div style="display:flex;gap:8px;"><button id="bpNotifGo" style="flex:1;padding:12px;border:0;border-radius:10px;background:#0B3A5B;color:#fff;font-weight:800;">Allow notifications</button><button id="bpNotifNo" style="padding:12px 14px;border:0;border-radius:10px;background:#e2e8f0;color:#334155;">Not now</button></div>';
+    document.body.appendChild(b);
+    var close = function(){ b.remove(); done(); };
+    b.querySelector('#bpNotifGo').onclick = function(){ Notification.requestPermission().then(function(p){ if (p === 'granted') subscribe(); }).catch(function(){}).finally(close); };
+    b.querySelector('#bpNotifNo').onclick = function(){ localStorage.setItem('bp_notif_snooze', Date.now()); close(); };
   }
 
   /* install banner: Android/desktop = real install button, iPhone = how-to */
   window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferred = e; installBanner(); });
-  window.addEventListener('appinstalled', function(){ removeBanner(); if (TOKEN) api('/api/pwa/installed', { method: 'POST' }).catch(function(){}); });
-  function removeBanner(){ var b = document.getElementById('bpInstall'); if (b) b.remove(); }
+  window.addEventListener('appinstalled', function(){ removeBanner(); setTimeout(function(){ askPermission(null, true); }, 800);   /* right after install: show the Allow notifications prompt */ if (TOKEN) api('/api/pwa/installed', { method: 'POST' }).catch(function(){}); });
+  if (standalone()) setTimeout(function(){ askPermission(null, true); }, 1200);   // first launch of the installed app: ask straight away
+  setTimeout(function(){ installBanner(); }, 2500);   // iPhone: how-to banner on the register screen
+  function removeBanner(){ var b = document.getElementById('bpInstall'); if (b) b.remove(); document.body.classList.remove('bp-banner'); document.body.classList.remove('bp-top'); }
   function installBanner(){
-    if (standalone() || !TOKEN || !$('#app') || !$('#app').classList.contains('on') || document.getElementById('bpInstall')) return;
+    if (standalone() || document.getElementById('bpInstall')) return;   // shows on the register / login screens too, not only after login
     if (!deferred && !isIOS) return;
     try { if (sessionStorage.getItem('bp_no_install')) return; } catch(_){}
+    var onAuth = !($('#app') && $('#app').classList.contains('on'));
     var b = document.createElement('div'); b.id = 'bpInstall';
-    b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9999;background:#003B5C;color:#fff;border-radius:14px;padding:14px;box-shadow:0 8px 28px rgba(0,0,0,.35);font-size:14px;';
-    b.innerHTML = '<div style="font-weight:800;font-size:15px;">📲 Install Biashara Boost</div><div style="opacity:.9;margin:4px 0 10px;line-height:1.45;">' + (deferred ? 'Get instant alerts with sound when your loan, KYC or payment is approved.' : 'Tap <b>Share</b> then <b>Add to Home Screen</b> to install the app and get alerts.') + '</div><div style="display:flex;gap:8px;"><button id="bpGo" style="flex:1;padding:11px;border:0;border-radius:10px;background:#22c55e;color:#04230f;font-weight:800;">' + (deferred ? 'Install app' : 'Got it') + '</button><button id="bpNo" style="padding:11px 14px;border:0;border-radius:10px;background:rgba(255,255,255,.18);color:#fff;">Later</button></div>';
+    if (onAuth) {
+      /* register / login screens: slim bar at the TOP so it never covers the form or the Continue button */
+      b.style.cssText = 'position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top,0px));z-index:9999;background:#fff;color:#0F1F2E;border:1px solid #E3EAF0;border-radius:14px;padding:10px 10px 10px 14px;box-shadow:0 6px 20px rgba(11,58,91,.16);font-size:13.5px;display:flex;align-items:center;gap:10px;';
+      b.innerHTML = '<div style="flex:1;min-width:0;line-height:1.3;"><div style="font-weight:800;">📲 Install Biashara Loans</div><div style="color:#5B6B7A;font-size:12px;">' + (deferred ? 'Get instant alerts when your loan is approved.' : 'Tap <b>Share</b> then <b>Add to Home Screen</b>.') + '</div></div>' + (deferred ? '<button id="bpGo" style="padding:10px 14px;border:0;border-radius:10px;background:#22c55e;color:#04230f;font-weight:800;">Install</button>' : '') + '<button id="bpNo" aria-label="Close" style="width:34px;height:34px;border:0;border-radius:10px;background:#E6F1FA;color:#0B3A5B;font-size:16px;">✕</button>';
+      document.body.classList.add('bp-top');
+    } else {
+      b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9999;background:#fff;color:#0F1F2E;border:1px solid #E3EAF0;border-radius:16px;padding:14px;box-shadow:0 8px 28px rgba(11,58,91,.18);font-size:14px;';
+      document.body.classList.add('bp-banner');
+      b.innerHTML = '<div style="font-weight:800;font-size:15px;">📲 Install Biashara Loans</div><div style="color:#5B6B7A;margin:4px 0 10px;line-height:1.45;">' + (deferred ? 'Get instant alerts with sound when your loan, KYC or payment is approved.' : 'Tap <b>Share</b> then <b>Add to Home Screen</b> to install the app and get alerts.') + '</div><div style="display:flex;gap:8px;"><button id="bpGo" style="flex:1;padding:11px;border:0;border-radius:10px;background:#22c55e;color:#04230f;font-weight:800;">' + (deferred ? 'Install app' : 'Got it') + '</button><button id="bpNo" style="padding:11px 14px;border:0;border-radius:10px;background:#E6F1FA;color:#0B3A5B;">Later</button></div>';
+    }
     document.body.appendChild(b);
-    b.querySelector('#bpGo').onclick = function(){ if (deferred) { deferred.prompt(); deferred.userChoice.finally(function(){ deferred = null; removeBanner(); }); } else removeBanner(); };
+    var goBtn = b.querySelector('#bpGo');
+    if (goBtn) goBtn.onclick = function(){ if (deferred) { deferred.prompt(); deferred.userChoice.finally(function(){ deferred = null; removeBanner(); }); } else removeBanner(); };
     b.querySelector('#bpNo').onclick = function(){ try{ sessionStorage.setItem('bp_no_install','1'); }catch(_){} removeBanner(); };
   }
 
@@ -2911,7 +3050,8 @@ window.addEventListener('biashara-chat-ready', syncChat);
     try {
       if (window.__openNotif) { window.__openNotif = false; navigate('notifications'); }
       if (standalone()) api('/api/pwa/installed', { method: 'POST' }).catch(function(){});
-      setTimeout(function(){ askPermission(function(){ setTimeout(installBanner, 600); }); }, 1500);   // 1) notifications  2) install
+      if (document.body.classList.contains('bp-top')) removeBanner();   // the top bar is for register/login only; the bottom version follows below
+      setTimeout(function(){ askPermission(function(){ setTimeout(installBanner, 600); }); }, 1500);   // 1) notifications  2) install (if not shown yet)
     } catch(e){}
     return r;
   };

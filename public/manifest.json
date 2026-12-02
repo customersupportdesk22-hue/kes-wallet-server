@@ -1,12 +1,12 @@
 {
-  "name": "Biashara Boost Loans",
-  "short_name": "Biashara",
+  "name": "Biashara Loans",
+  "short_name": "Biashara Loans",
   "description": "Fast loans for your business. Apply in 60 seconds.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0a1120",
-  "theme_color": "#22c55e",
+  "background_color": "#F5F8FA",
+  "theme_color": "#0B3A5B",
   "scope": "/",
   "icons": [
     {
