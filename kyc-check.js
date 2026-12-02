@@ -19,6 +19,23 @@ const SYSTEM = [
   '"readable" means every printed field could be read by a human clerk. "face_visible" is for a clear human face.'
 ].join(' ');
 
+const KRA_SYSTEM = [
+  'You are a strict document-screening assistant for a Kenyan lender. You are shown ONE photo submitted as a KRA PIN certificate.',
+  'A genuine KRA PIN certificate shows "KENYA REVENUE AUTHORITY" (KRA logo), the title "PIN Certificate" / "Personal Identification Number", the taxpayer name and a PIN of one letter, nine digits and one letter (for example A123456789Z).',
+  'Random photos, rooms, people, IDs, screenshots of chats, other documents or blank pages are NOT a KRA certificate.',
+  'Judge only what is visible. Never guess text you cannot read.',
+  'Reply with ONLY JSON: {"is_kra_certificate":true|false,"readable":true|false,"blurry":true|false,"pin":"as printed or null","confidence":0-1,"note":"max 12 words"}'
+].join(' ');
+
+async function inspectKra(img) {
+  const raw = await aiGenerate({
+    system: KRA_SYSTEM,
+    messages: [{ role: 'user', content: 'Is this a clear KRA PIN certificate? Classify the photo.' }],
+    images: [img], json: true, maxTokens: 250, vision: true
+  });
+  try { return JSON.parse(raw); } catch (_) { return null; }
+}
+
 async function inspectOne(img, expected) {
   const raw = await aiGenerate({
     system: SYSTEM,
@@ -35,7 +52,7 @@ const digits = (s) => String(s || '').replace(/\D/g, '');
  * -> { ok, status: 'passed'|'failed'|'unchecked', issues: [{ field, code, message }], extracted }
  * `issues` messages are written for the customer; show them in the app so they can retake.
  */
-async function validateKycPhotos({ idFrontPhoto, idBackPhoto, selfiePhoto, idNumber, fullName }) {
+async function validateKycPhotos({ idFrontPhoto, idBackPhoto, selfiePhoto, idNumber, fullName, kraCertificate, kraPin }) {
   const issues = [];
   const slots = [
     { field: 'idFrontPhoto', label: 'ID front', expect: 'id_front', src: idFrontPhoto },
@@ -56,6 +73,13 @@ async function validateKycPhotos({ idFrontPhoto, idBackPhoto, selfiePhoto, idNum
       issues.push({ field: s.field, code: 'duplicate', message: s.label + ' is the same photo as ' + seen.get(h) + '. Each slot needs its own photo.' });
     } else seen.set(h, s.label);
   }
+  const kraImg = parseDataUrl(kraCertificate && kraCertificate.data);
+  if (kraCertificate && kraCertificate.data && kraImg) {
+    const kb = Math.floor(kraImg.data.length * 0.75);
+    if (kb < MIN_BYTES) issues.push({ field: 'kraCertificate', code: 'too_small', message: 'KRA certificate is too small or low quality. Capture the whole certificate clearly.' });
+    const kh = crypto.createHash('sha256').update(kraImg.data).digest('hex');
+    if (seen.has(kh)) issues.push({ field: 'kraCertificate', code: 'duplicate', message: 'KRA certificate is the same photo as ' + seen.get(kh) + '. Use your real KRA PIN certificate.' });
+  }
   if (issues.length) return { ok: false, status: 'failed', issues, extracted: {} };
 
   // 2) AI inspection
@@ -64,6 +88,7 @@ async function validateKycPhotos({ idFrontPhoto, idBackPhoto, selfiePhoto, idNum
   }
   const extracted = {};
   try {
+    const kraPromise = (kraImg && Math.floor(kraImg.data.length * 0.75) <= MAX_AI_BYTES) ? inspectKra(kraImg).catch(() => null) : Promise.resolve(undefined);
     const results = await Promise.all(slots.map((s) => {
       if (s.bytes > MAX_AI_BYTES) return Promise.resolve({ tooBig: true });
       return inspectOne(s.img, s.label);
@@ -92,6 +117,16 @@ async function validateKycPhotos({ idFrontPhoto, idBackPhoto, selfiePhoto, idNum
       else if (r.glare_or_cropped) issues.push({ field: s.field, code: 'glare_or_cropped', message: s.label + ' has glare or is cut off. Show all four corners without reflection.' });
       if (s.expect === 'id_front') { extracted.id_number = digits(r.id_number) || null; extracted.name = r.name || null; }
     });
+
+    const kr = await kraPromise;   // undefined = PDF / too big: left for the human reviewer
+    if (kr === null) issues.push({ field: 'kraCertificate', code: 'unreadable_result', message: 'KRA certificate could not be checked. Please retake it.' });
+    else if (kr) {
+      if (!kr.is_kra_certificate) issues.push({ field: 'kraCertificate', code: 'not_kra', message: 'KRA certificate: this is not a KRA PIN certificate. Upload or capture your real KRA PIN certificate (it shows "Kenya Revenue Authority" and your PIN).' });
+      else if (kr.blurry || kr.readable === false) issues.push({ field: 'kraCertificate', code: 'blurry', message: 'KRA certificate is blurry or unreadable. Place it flat in good light and retake it.' });
+      else if (kr.pin && kraPin && String(kr.pin).replace(/\s/g, '').toUpperCase() !== String(kraPin).replace(/\s/g, '').toUpperCase()) {
+        issues.push({ field: 'kraPin', code: 'pin_mismatch', message: 'The KRA PIN you typed does not match the PIN on the certificate. Check it and try again.' });
+      }
+    }
 
     // 3) Cross-check ID number and name typed by the customer vs the card (only when we could read it)
     if (!issues.length && extracted.id_number && digits(idNumber) && extracted.id_number !== digits(idNumber)) {

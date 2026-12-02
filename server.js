@@ -811,7 +811,11 @@ app.post('/api/kyc/submit', auth, async (req, res) => {
     if (String(kraCertificate.data).length > 7 * 1024 * 1024) return res.status(400).json({ error: 'KRA certificate is too large. Upload a smaller file (under 5 MB).' });
 
     // Reject non-ID / blurry / duplicate photos BEFORE uploading anything
-    const check = await validateKycPhotos({ idFrontPhoto, idBackPhoto, selfiePhoto, idNumber, fullName });
+    const check = await validateKycPhotos({ idFrontPhoto, idBackPhoto, selfiePhoto, idNumber, fullName, kraCertificate, kraPin: cleanKraPin });
+    if (!check.ok && check.status === 'unchecked') {
+      // Strict mode and the AI check could not run (free-tier limit or outage): the photos are fine, so tell the customer to retry
+      return res.status(503).json({ error: 'Our document check is busy right now. Your photos are saved on your phone. Please wait a minute and tap Submit again.', code: 'KYC_CHECK_BUSY' });
+    }
     if (!check.ok) {
       return res.status(422).json({
         error: check.issues[0] ? check.issues[0].message : 'Your photos could not be accepted. Please retake them.',
