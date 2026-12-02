@@ -12,7 +12,8 @@ Optional data- attributes: title, initial, header, accent, avatar, label, welcom
     label: A('label', 'Chat with us'),
     welcome: A('welcome', 'Hello 👋 Welcome to Biashara Loans. How can we help you today?'),
     chips: A('chips', '📝 Apply for a loan|📊 Loan status|💳 Repayment help|🙋 Talk to an agent').split('|'),
-    userKey: A('user-key', 'user')
+    userKey: A('user-key', 'user'),
+    tokenKey: A('token-key', 'kes_token')
   };
 
   function load(cb, fail) {
@@ -39,7 +40,8 @@ Optional data- attributes: title, initial, header, accent, avatar, label, welcom
       emit: function () { if (real) real.emit.apply(real, arguments); }
     };
     function connectReal() {
-      real = io(API, { auth: { visitorId: vid }, reconnection: true });
+      var ut = ''; try { ut = localStorage.getItem(C.tokenKey) || ''; } catch (_) {}
+      real = io(API, { auth: { visitorId: vid, userToken: ut }, reconnection: true });
       Object.keys(handlers).forEach(function (ev) { handlers[ev].forEach(function (fn) { real.on(ev, fn); }); });
     }
 
@@ -170,7 +172,20 @@ Optional data- attributes: title, initial, header, accent, avatar, label, welcom
           socket.emit('delete', { id: x._id }, function (res) { if (!res || !res.ok) status(false, 'Could not delete — try again'); });
         };
         act.appendChild(lk); act.appendChild(dl); r.appendChild(act);
+        if (x.from === 'ai' && x.buttons && x.buttons.length) {
+          var qr = document.createElement('div'); qr.className = 'lc-qr'; qr.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px;max-width:92%';
+          x.buttons.forEach(function (t) {
+            var qb = document.createElement('button'); qb.type = 'button'; qb.className = 'lc-ch'; qb.textContent = t;
+            qb.onclick = function () { send({ text: t }); };
+            qr.appendChild(qb);
+          });
+          r.appendChild(qr);
+        }
       }
+      // only the newest message keeps its quick-reply buttons
+      Array.prototype.forEach.call(m.querySelectorAll('.lc-r'), function (row) {
+        if (row !== m.lastElementChild) { var q = row.querySelector('.lc-qr'); if (q) q.remove(); }
+      });
       if (stick) toBottom();
       if (isNew && x.from !== 'customer' && initialDone) {
         beep('recv');

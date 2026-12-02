@@ -278,7 +278,8 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
   .faq-item[open] summary::after{transform:rotate(180deg);}
   .faq-item p{font-size:13px; color:var(--muted); line-height:1.6; margin-top:10px;}
 
-  #toasts{position:fixed;top:20px;right:20px;z-index:99999;display:flex;flex-direction:column;gap:10px;pointer-events:none;}
+  #toasts{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:16px;left:16px;z-index:2147483647;display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:none;}
+  @media(max-width:600px){#toasts{align-items:center}.toast{max-width:100%}}
   .toast{background:#fff;padding:14px 20px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,0.1);font-size:14px;font-weight:600;border-left:4px solid var(--primary);animation:slideIn .3s;}
   .toast.ok{border-color:var(--secondary);}
   .toast.err{border-color:#ef4444;}
@@ -390,19 +391,24 @@ body.bp-banner #lc-l{display:none !important}
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
 <div id="toasts"></div>
   
-<!-- Live Camera Overlay -->
-<div id="cameraOverlay" style="display:none; position:fixed; inset:0; background:#000; z-index:99999; flex-direction:column;">
-  <div style="padding:20px; display:flex; justify-content:space-between; align-items:center; color:#fff; background:rgba(0,0,0,0.5); position:absolute; top:0; left:0; right:0; z-index:10;">
-    <div id="cameraTitle" style="font-weight:700;">Take Photo</div>
-    <button onclick="stopCamera()" style="background:none; border:none; color:#fff; font-size:24px;">✕</button>
+<!-- Live Camera Overlay (ID-shaped frame) -->
+<div id="cameraOverlay" style="display:none; position:fixed; inset:0; background:#000; z-index:99990; flex-direction:column; overflow:hidden;">
+  <video id="cameraVideo" autoplay playsinline muted style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover;"></video>
+  <div style="position:absolute; top:0; left:0; right:0; z-index:10; padding:max(16px,env(safe-area-inset-top)) 18px 14px; display:flex; justify-content:space-between; align-items:center; color:#fff; background:linear-gradient(rgba(0,0,0,.65),rgba(0,0,0,0));">
+    <div id="cameraTitle" style="font-weight:700;">Scan ID Front</div>
+    <button type="button" onclick="stopCamera()" aria-label="Close camera" style="background:none; border:none; color:#fff; font-size:26px; line-height:1; padding:4px 8px;">✕</button>
   </div>
-  
-  <div style="flex:1; display:flex; justify-content:center; align-items:center; overflow:hidden;">
-    <video id="cameraVideo" autoplay playsinline style="width:100%; height:100%; object-fit:cover;"></video>
+  <div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; z-index:5;">
+    <div id="cameraFrame" style="position:relative; width:88vw; max-width:520px; aspect-ratio:1.586/1; border-radius:14px; border:2px solid rgba(255,255,255,.95); box-shadow:0 0 0 100vmax rgba(0,0,0,.62);">
+      <i class="cc" style="position:absolute;top:-3px;left:-3px;width:26px;height:26px;border-top:5px solid #22c55e;border-left:5px solid #22c55e;border-top-left-radius:14px;"></i>
+      <i class="cc" style="position:absolute;top:-3px;right:-3px;width:26px;height:26px;border-top:5px solid #22c55e;border-right:5px solid #22c55e;border-top-right-radius:14px;"></i>
+      <i class="cc" style="position:absolute;bottom:-3px;left:-3px;width:26px;height:26px;border-bottom:5px solid #22c55e;border-left:5px solid #22c55e;border-bottom-left-radius:14px;"></i>
+      <i class="cc" style="position:absolute;bottom:-3px;right:-3px;width:26px;height:26px;border-bottom:5px solid #22c55e;border-right:5px solid #22c55e;border-bottom-right-radius:14px;"></i>
+      <div id="cameraHint" style="position:absolute; top:100%; left:50%; transform:translateX(-50%); width:max-content; max-width:92vw; margin-top:16px; text-align:center; color:#fff; font-size:13.5px; line-height:1.45; padding:8px 14px; border-radius:999px; background:rgba(0,0,0,.45); transition:background .2s;">Fit the whole ID inside the frame. Hold steady, no glare.</div>
+    </div>
   </div>
-  
-  <div style="padding:30px; display:flex; justify-content:center; background:rgba(0,0,0,0.5); position:absolute; bottom:0; left:0; right:0; z-index:10;">
-    <button onclick="capturePhoto()" style="width:70px; height:70px; border-radius:50%; background:#fff; border:5px solid rgba(255,255,255,0.5); cursor:pointer;"></button>
+  <div style="position:absolute; bottom:0; left:0; right:0; z-index:10; padding:22px 0 max(28px,env(safe-area-inset-bottom)); display:flex; justify-content:center; background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.65));">
+    <button type="button" onclick="capturePhoto()" aria-label="Take photo" style="width:70px; height:70px; border-radius:50%; background:#fff; border:5px solid rgba(255,255,255,0.5); cursor:pointer;"></button>
   </div>
 </div>
 <script>
@@ -2305,9 +2311,9 @@ function handleKycPhotoUpload(event, type) {
     event.target.value = '';
     return toast('Please choose an image file.', 'err', 4000);
   }
-  if (file.size > 12 * 1024 * 1024) {
+  if (file.size > 30 * 1024 * 1024) {
     event.target.value = '';
-    return toast('Image is too large. Choose a photo under 12 MB.', 'err', 4500);
+    return toast('Image is too large. Choose a photo under 30 MB.', 'err', 4500);
   }
   const reader = new FileReader();
   kycProg(type, 5, 'Reading photo…');
@@ -2350,7 +2356,7 @@ function handleKraCertificateUpload(event) {
   const isPdf = file.type === 'application/pdf';
   const allowed = isPdf || (file.type && file.type.startsWith('image/'));
   if (!allowed) { event.target.value = ''; return toast('Please choose a PDF or image certificate.', 'err'); }
-  if (file.size > 12 * 1024 * 1024) { event.target.value = ''; return toast('KRA certificate must be under 12 MB.', 'err'); }
+  if (file.size > 30 * 1024 * 1024) { event.target.value = ''; return toast('KRA certificate must be under 30 MB.', 'err'); }
   const label = document.getElementById('kycKraFileName');
   const done = function(dataUrl) {
     window.pendingKraCertificate = { fileName: file.name, mimeType: isPdf ? 'application/pdf' : 'image/jpeg', data: dataUrl };
@@ -2582,71 +2588,191 @@ function startBusinessSlider() {
 let videoStream = null;
 let currentCaptureType = null;
 
-async function startCamera(type) {
-    currentCaptureType = type;
-    document.getElementById('cameraTitle').innerText = 
-        type === 'front' ? 'Scan ID Front' : (type === 'back' ? 'Scan ID Back' : (type === 'kra' ? 'Capture KRA Certificate' : 'Take Selfie'));
-    
-    const overlay = document.getElementById('cameraOverlay');
-    const video = document.getElementById('cameraVideo');
-    overlay.style.display = 'flex';
+/* ID front/back and the selfie open an in-page camera with a guide frame (ID-shaped, or oval for the selfie).
+   The photo is cropped to the frame and captured AUTOMATICALLY once it is clear and steady.
+   KRA certificate, or any device where the live camera is unavailable, uses the phone's own camera app. */
+let camTimer = null, camGood = 0, camPrev = null, camBusy = false, camFaceDetector = null;
+const CAM_AUTO_NEEDED = 4;   // ~1 second of consistently good frames
 
-    try {
-        const constraints = { video: { facingMode: type === 'selfie' ? 'user' : 'environment' } };
-        videoStream = await navigator.mediaDevices.getUserMedia(constraints);
-        video.srcObject = videoStream;
-} catch (err) {
-    console.log("Camera Error:", err); // Check your browser console for this
-    if (err.name === 'NotAllowedError') {
-        toast('Permission denied. Please allow camera access in your browser settings.', 'err', 5000);
-    } else if (err.name === 'NotReadableError') {
-        toast('Camera is busy. Please close WhatsApp/Camera app and try again.', 'err', 5000);
-    } else {
-        toast('Camera unavailable: ' + err.message, 'err', 5000);
-    }
-    stopCamera();
+function startCamera(type) {
+  if ((type === 'front' || type === 'back' || type === 'selfie') && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    return startLiveCamera(type);
+  }
+  startNativeCamera(type);
 }
+function startNativeCamera(type) {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*';
+  inp.setAttribute('capture', type === 'selfie' ? 'user' : 'environment');
+  inp.style.display = 'none';
+  inp.onchange = function() {
+    if (type === 'kra') handleKraCertificateUpload({ target: inp });
+    else handleKycPhotoUpload({ target: inp }, type);
+    setTimeout(function() { inp.remove(); }, 60000);
+  };
+  document.body.appendChild(inp);
+  inp.click();
+}
+function camSetHint(text, ok) {
+  const h = document.getElementById('cameraHint'); if (!h) return;
+  h.textContent = text;
+  h.style.background = ok ? 'rgba(22,163,74,.95)' : 'rgba(0,0,0,.45)';
+  const f = document.getElementById('cameraFrame'); if (f) f.style.borderColor = ok ? '#22c55e' : 'rgba(255,255,255,.95)';
+}
+async function startLiveCamera(type) {
+  currentCaptureType = type;
+  const selfie = type === 'selfie';
+  document.getElementById('cameraTitle').innerText = selfie ? 'Take Selfie' : (type === 'back' ? 'Scan ID Back' : 'Scan ID Front');
+  const overlay = document.getElementById('cameraOverlay');
+  const video = document.getElementById('cameraVideo');
+  const frame = document.getElementById('cameraFrame');
+  // frame shape: ID card for documents, tall oval for the selfie
+  frame.style.aspectRatio = selfie ? '0.78 / 1' : '1.586 / 1';
+  frame.style.width = selfie ? '70vw' : '88vw';
+  frame.style.maxWidth = selfie ? '360px' : '520px';
+  frame.style.borderRadius = selfie ? '50%' : '14px';
+  frame.querySelectorAll('.cc').forEach(function(c) { c.style.display = selfie ? 'none' : 'block'; });
+  video.style.transform = selfie ? 'scaleX(-1)' : 'none';   // mirror preview for selfie only
+  camSetHint(selfie ? 'Place your face inside the oval, look straight ahead.' : 'Fit the whole ID inside the frame. Hold steady, no glare.', false);
+  try {
+    videoStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: selfie ? 'user' : 'environment' }, width: { ideal: selfie ? 1920 : 2560 }, height: { ideal: selfie ? 1080 : 1440 } }, audio: false
+    });
+  } catch (err) {
+    console.log('Camera Error:', err);
+    videoStream = null;
+    if (err && err.name === 'NotAllowedError') toast('Camera permission denied. Opening your phone camera instead.', 'info', 3500);
+    return startNativeCamera(type);   // graceful fallback
+  }
+  overlay.style.display = 'flex';
+  video.srcObject = videoStream;
+  try { await video.play(); } catch (e) {}
+  try {
+    const track = videoStream.getVideoTracks()[0];
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    const adv = {};
+    if (caps.focusMode && caps.focusMode.includes('continuous')) adv.focusMode = 'continuous';
+    if (caps.exposureMode && caps.exposureMode.includes('continuous')) adv.exposureMode = 'continuous';
+    if (Object.keys(adv).length) await track.applyConstraints({ advanced: [adv] });
+  } catch (e) {}
+  camFaceDetector = null;
+  if (selfie && 'FaceDetector' in window) { try { camFaceDetector = new FaceDetector({ fastMode: true, maxDetectedFaces: 2 }); } catch (e) {} }
+  if (selfie && !camFaceDetector) camSetHint('Place your face inside the oval, then tap the white button.', false);
+  camGood = 0; camPrev = null; camBusy = false;
+  clearInterval(camTimer);
+  camTimer = setInterval(camWatch, 250);
 }
 
 function stopCamera() {
-    if (videoStream) {
-        videoStream.getTracks().forEach(track => track.stop());
-        videoStream = null;
-    }
-    document.getElementById('cameraOverlay').style.display = 'none';
+  clearInterval(camTimer); camTimer = null;
+  if (videoStream) {
+    videoStream.getTracks().forEach(track => track.stop());
+    videoStream = null;
+  }
+  const v = document.getElementById('cameraVideo'); if (v) v.srcObject = null;
+  document.getElementById('cameraOverlay').style.display = 'none';
 }
 
-function capturePhoto() {
+/* Source-pixel rectangle of the on-screen frame (video is object-fit: cover). */
+function camFrameSource() {
   const video = document.getElementById('cameraVideo');
-  if (video.videoWidth === 0) { toast('Camera is still loading...', 'err'); return; }
+  const frame = document.getElementById('cameraFrame').getBoundingClientRect();
+  const ov = document.getElementById('cameraOverlay').getBoundingClientRect();
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const s = Math.max(ov.width / vw, ov.height / vh);
+  const ox = (ov.width - vw * s) / 2, oy = (ov.height - vh * s) / 2;
+  const pad = currentCaptureType === 'selfie' ? 0.04 : 0.015;
+  let sx = (frame.left - ov.left - ox) / s - vw * pad * 0.5, sy = (frame.top - ov.top - oy) / s - vh * pad * 0.5;
+  let sw = frame.width / s + vw * pad, sh = frame.height / s + vh * pad;
+  sx = Math.max(0, sx); sy = Math.max(0, sy);
+  sw = Math.min(sw, vw - sx); sh = Math.min(sh, vh - sy);
+  return { sx: sx, sy: sy, sw: sw, sh: sh };
+}
+
+/* Runs 4 times a second: checks light, glare, sharpness and steadiness inside the frame. */
+async function camWatch() {
+  if (camBusy) return;
+  const video = document.getElementById('cameraVideo');
+  if (!video || !video.videoWidth || !videoStream) return;
+  camBusy = true;
+  try {
+    const r = camFrameSource();
+    const w = 420, h = Math.max(1, Math.round(w * r.sh / r.sw));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(video, r.sx, r.sy, r.sw, r.sh, 0, 0, w, h);
+    const d = ctx.getImageData(0, 0, w, h).data;
+    const gray = new Float32Array(w * h);
+    let sum = 0, bright = 0;
+    for (let i = 0, p = 0; i < d.length; i += 4, p++) { const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; gray[p] = g; sum += g; if (g > 245) bright++; }
+    const mean = sum / gray.length, glare = bright / gray.length;
+    let ls = 0, lq = 0, n = 0;
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, lap = gray[i - w] + gray[i + w] + gray[i - 1] + gray[i + 1] - 4 * gray[i];
+      ls += lap; lq += lap * lap; n++;
+    }
+    const sharp = lq / n - Math.pow(ls / n, 2);
+    // steadiness: how much the frame changed since the last check
+    let diff = 0;
+    if (camPrev && camPrev.length === gray.length) { for (let i = 0; i < gray.length; i += 7) diff += Math.abs(gray[i] - camPrev[i]); diff /= (gray.length / 7); } else diff = 99;
+    camPrev = gray;
+    const selfie = currentCaptureType === 'selfie';
+    let msg = null;
+    if (mean < 55) msg = 'Too dark. Move to brighter light.';
+    else if (mean > 225 || glare > 0.35) msg = 'Too bright or glare. Tilt away from the light.';
+    else if (sharp < 55) msg = selfie ? 'Hold still and keep your face in the oval.' : 'Not clear yet. Move a little closer or farther and hold still.';
+    else if (diff > 6) msg = 'Hold steady…';
+    let faceOk = true;
+    if (!msg && selfie && camFaceDetector) {
+      try {
+        const faces = await camFaceDetector.detect(c);
+        if (!faces.length) { faceOk = false; msg = 'No face found. Look straight at the camera.'; }
+        else if (faces.length > 1) { faceOk = false; msg = 'Only one face please.'; }
+        else {
+          const b = faces[0].boundingBox;
+          if (b.width < w * 0.35) msg = 'Move a little closer.';
+          else if (b.width > w * 0.95) msg = 'Move a little back.';
+        }
+      } catch (e) { camFaceDetector = null; }
+    }
+    if (msg) { camGood = 0; camSetHint(msg, false); camBusy = false; return; }
+    if (selfie && !camFaceDetector) { camGood = 0; camSetHint('Looks good. Tap the white button to take the selfie.', true); camBusy = false; return; }
+    camGood++;
+    camSetHint(selfie ? '✓ Perfect, hold still…' : '✓ ID is clear, hold still…', true);
+    if (camGood >= CAM_AUTO_NEEDED) { camGood = 0; capturePhoto(true); }
+  } catch (e) { console.log('camWatch', e); }
+  camBusy = false;
+}
+
+function capturePhoto(auto) {
+  const video = document.getElementById('cameraVideo');
+  if (!video.videoWidth) { toast('Camera is still loading...', 'err'); return; }
+  const r = camFrameSource();
   const canvas = document.createElement('canvas');
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-  const sharpnessCheckImage = new Image();
-  sharpnessCheckImage.onload = function() {
-    const qIssue = kycQualityIssue(sharpnessCheckImage);
+  canvas.width = Math.round(r.sw); canvas.height = Math.round(r.sh);
+  canvas.getContext('2d').drawImage(video, r.sx, r.sy, r.sw, r.sh, 0, 0, canvas.width, canvas.height);
+  const checkImg = new Image();
+  checkImg.onload = function() {
+    const qIssue = kycQualityIssue(checkImg);
     if (qIssue) {
-      toast(qIssue, 'err', 6000);
-      return;   // camera stays open so the customer can try again straight away
+      camGood = 0; camSetHint(qIssue, false);
+      if (!auto) toast(qIssue, 'err', 6000);
+      return;   // camera stays open and keeps watching
     }
     const sc = Math.min(1, 1600 / Math.max(canvas.width, canvas.height));
     let out = canvas;
     if (sc < 1) { out = document.createElement('canvas'); out.width = Math.round(canvas.width * sc); out.height = Math.round(canvas.height * sc); out.getContext('2d').drawImage(canvas, 0, 0, out.width, out.height); }
-    const compressedBase64 = kycToDataUrl(out);
-    if (currentCaptureType === 'kra') {
-      window.pendingKraCertificate = { fileName: 'kra-certificate.jpg', mimeType: 'image/jpeg', data: compressedBase64 };
-      const lb = document.getElementById('kycKraFileName'); if (lb) lb.textContent = 'kra-certificate.jpg (captured)';
-    } else window.kycImages[currentCaptureType] = compressedBase64;
-    const preview = document.getElementById(currentCaptureType + 'Preview');
-    if (preview) { preview.src = compressedBase64; preview.style.display = 'block'; }
-    kycProg(currentCaptureType, 100, '✓ Ready to send (' + kycKb(compressedBase64) + ')', 'ok');
-    toast(`Clear ${currentCaptureType} photo captured!`, 'ok', 2000);
+    const data = kycToDataUrl(out);
+    const t = currentCaptureType;
+    window.kycImages[t] = data;
+    const preview = document.getElementById(t + 'Preview');
+    if (preview) { preview.src = data; preview.style.display = 'block'; }
+    kycProg(t, 100, '✓ Ready to send (' + kycKb(data) + ')', 'ok');
+    toast(t === 'selfie' ? 'Selfie captured!' : 'Clear ' + t + ' photo captured!', 'ok', 2000);
     stopCamera();
   };
-  sharpnessCheckImage.onerror = function() { toast('Could not check photo quality. Please try again.', 'err'); };
-  sharpnessCheckImage.src = canvas.toDataURL('image/jpeg', 0.85);
+  checkImg.onerror = function() { toast('Could not check photo quality. Please try again.', 'err'); };
+  checkImg.src = canvas.toDataURL('image/jpeg', 0.92);
 }
   function notificationIsIncomingMoney(n) {
     const type = String(n.type || n.category || n.event || n.notification_type || '').toLowerCase();
