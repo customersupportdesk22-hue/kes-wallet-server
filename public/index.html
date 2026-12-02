@@ -2281,6 +2281,23 @@ function kycProg(t, pct, text, state) {
 }
 function kycKb(dataUrl) { return Math.round(dataUrl.length * 0.75 / 1024) + ' KB'; }
 
+/* Returns a message if the photo is not good enough, otherwise null. Checks size, light, glare and sharpness. */
+function kycQualityIssue(image) {
+  const w = image.naturalWidth || image.width, h = image.naturalHeight || image.height;
+  if (Math.min(w, h) < 600 || Math.max(w, h) < 800) return 'Photo resolution is too low. Move closer and use your phone camera, not a screenshot.';
+  const scale = Math.min(1, 300 / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * scale)); c.height = Math.max(1, Math.round(h * scale));
+  const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(image, 0, 0, c.width, c.height);
+  const d = ctx.getImageData(0, 0, c.width, c.height).data;
+  let sum = 0, bright = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) { const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; sum += g; if (g > 245) bright++; n++; }
+  const mean = sum / n;
+  if (mean < 55) return 'Photo is too dark. Move to bright light and retake.';
+  if (mean > 225 || bright / n > 0.35) return 'Photo is too bright or has strong glare. Avoid direct light and reflections, then retake.';
+  if (kycImageIsBlurry(image)) return 'Photo is blurry. Hold still, fill the frame and retake in good light.';
+  return null;
+}
+
 function handleKycPhotoUpload(event, type) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
@@ -2299,11 +2316,13 @@ function handleKycPhotoUpload(event, type) {
     const image = new Image();
     image.onload = function() {
       kycProg(type, 60, 'Checking clarity…');
-      if (kycImageIsBlurry(image)) {
+      const qIssue = kycQualityIssue(image);
+      if (qIssue) {
         event.target.value = '';
         window.kycImages[type] = null;
-        kycProg(type, 100, 'Blurry. Choose a sharper photo or retake it.', 'err');
-        return toast('This photo looks blurry. Please choose a sharper photo or retake it in good light.', 'err', 5500);
+        const pv = document.getElementById(type + 'Preview'); if (pv) { pv.removeAttribute('src'); pv.style.display = 'none'; }
+        kycProg(type, 100, '✗ ' + qIssue, 'err');
+        return toast(qIssue, 'err', 6000);
       }
       const canvas = document.createElement('canvas');
       const maxSide = 1600;
@@ -2348,6 +2367,14 @@ function handleKraCertificateUpload(event) {
     if (isPdf) return done(reader.result);
     const image = new Image();
     image.onload = function() {
+      const qIssue = kycQualityIssue(image);
+      if (qIssue) {
+        event.target.value = ''; window.pendingKraCertificate = null;
+        const pv = document.getElementById('kraPreview'); if (pv) { pv.removeAttribute('src'); pv.style.display = 'none'; }
+        if (label) label.textContent = 'No certificate selected';
+        kycProg('kra', 100, '✗ ' + qIssue, 'err');
+        return toast(qIssue, 'err', 6000);
+      }
       const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
       const c = document.createElement('canvas'); c.width = Math.round(image.naturalWidth * scale); c.height = Math.round(image.naturalHeight * scale);
       c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
@@ -2416,12 +2443,13 @@ document.addEventListener('click', async function(e) {
       const sent = frac * total; let acc = 0;
       parts.forEach(function(p) {
         const pct = Math.max(0, Math.min(1, (sent - acc) / p[1])) * 100; acc += p[1];
-        kycProg(p[0], pct, pct >= 100 ? '✓ Sent' : 'Uploading ' + Math.round(pct) + '%', pct >= 100 ? 'ok' : '');
+        kycProg(p[0], pct, pct >= 100 ? 'Uploaded. Checking…' : 'Uploading ' + Math.round(pct) + '%', '');
       });
       const bar = document.getElementById('kycUpBar'), pc = document.getElementById('kycUpPct');
       if (bar) bar.style.width = Math.round(frac * 100) + '%'; if (pc) pc.textContent = Math.round(frac * 100) + '%';
     });
     if (data.ok) {
+      ['front','back','selfie','kra'].forEach(t => kycProg(t, 100, '✓ Accepted', 'ok'));
       showSuccess('Verification submitted', 'Your identity documents have been submitted successfully and are now under review.');
       if (ME) { ME.kyc_status = 'pending'; ME.selfie = window.kycImages.selfie; }
       window.kycImages = { front: null, back: null, selfie: null };
@@ -2429,14 +2457,16 @@ document.addEventListener('click', async function(e) {
       navigate('dashboard');
     }
   } catch (err) {
-    ['front','back','selfie','kra'].forEach(t => { const x = document.getElementById('ptxt-' + t); if (x && /Uploading|Waiting/.test(x.textContent)) kycProg(t, 100, 'Not sent. Tap Submit to retry.', 'err'); });
+    ['front','back','selfie','kra'].forEach(t => { const x = document.getElementById('ptxt-' + t); if (x && /Uploading|Waiting|Checking/.test(x.textContent)) kycProg(t, 100, '✓ Ready to send (not accepted yet, tap Submit to retry)', 'ok'); });
     if (err.data && err.data.code === 'KYC_PHOTO_REJECTED' && Array.isArray(err.data.issues)) {
       // Server says some photos are not a valid / readable ID: clear them and tell the customer exactly what to fix
-      const slot = { idFrontPhoto: 'front', idBackPhoto: 'back', selfiePhoto: 'selfie' };
+      const slot = { idFrontPhoto: 'front', idBackPhoto: 'back', selfiePhoto: 'selfie', kraCertificate: 'kra' };
       err.data.issues.forEach(i => {
         const t = slot[i.field]; if (!t) return;
-        window.kycImages[t] = null;
+        if (t === 'kra') { window.pendingKraCertificate = null; const l = document.getElementById('kycKraFileName'); if (l) l.textContent = 'No certificate selected'; }
+        else window.kycImages[t] = null;
         const p = document.getElementById(t + 'Preview'); if (p) { p.removeAttribute('src'); p.style.display = 'none'; }
+        kycProg(t, 100, '✗ Rejected: ' + i.message, 'err');
       });
       openModal(`<div style="padding:6px 0;"><h3 style="font-size:19px;font-weight:800;margin-bottom:10px;">⚠️ Please retake these photos</h3><ul style="padding-left:18px;font-size:13.5px;line-height:1.6;color:var(--muted);">${err.data.issues.map(i => `<li style="margin-bottom:6px;">${esc(i.message)}</li>`).join('')}</ul><p style="font-size:12.5px;color:var(--muted);margin:12px 0;">Tip: use your real National ID card, place it flat in bright light, fill the frame, no glare.</p><button class="btn btn-primary btn-block" onclick="closeModal()">OK, retake</button></div>`);
     } else {
@@ -2596,9 +2626,10 @@ function capturePhoto() {
   ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
   const sharpnessCheckImage = new Image();
   sharpnessCheckImage.onload = function() {
-    if (kycImageIsBlurry(sharpnessCheckImage)) {
-      toast(`The ${currentCaptureType} photo looks blurry. Hold steady, improve the lighting and try again.`, 'err', 5000);
-      return;
+    const qIssue = kycQualityIssue(sharpnessCheckImage);
+    if (qIssue) {
+      toast(qIssue, 'err', 6000);
+      return;   // camera stays open so the customer can try again straight away
     }
     const sc = Math.min(1, 1600 / Math.max(canvas.width, canvas.height));
     let out = canvas;
@@ -3022,9 +3053,10 @@ window.addEventListener('biashara-chat-ready', syncChat);
   setTimeout(function(){ installBanner(); }, 2500);   // iPhone: how-to banner on the register screen
   function removeBanner(){ var b = document.getElementById('bpInstall'); if (b) b.remove(); document.body.classList.remove('bp-banner'); document.body.classList.remove('bp-top'); }
   function installBanner(){
-    if (standalone() || document.getElementById('bpInstall')) return;   // shows on the register / login screens too, not only after login
+    if (standalone() || document.getElementById('bpInstall')) return;
+    if ($('#app') && $('#app').classList.contains('on')) return;   // never inside the dashboard: only on the first screens, before login
     if (!deferred && !isIOS) return;
-    try { if (sessionStorage.getItem('bp_no_install')) return; } catch(_){}
+    try { if (Date.now() - (+localStorage.getItem('bp_install_snooze') || 0) < 3 * 864e5) return; } catch(_){}
     var onAuth = !($('#app') && $('#app').classList.contains('on'));
     var b = document.createElement('div'); b.id = 'bpInstall';
     if (onAuth) {
@@ -3040,7 +3072,7 @@ window.addEventListener('biashara-chat-ready', syncChat);
     document.body.appendChild(b);
     var goBtn = b.querySelector('#bpGo');
     if (goBtn) goBtn.onclick = function(){ if (deferred) { deferred.prompt(); deferred.userChoice.finally(function(){ deferred = null; removeBanner(); }); } else removeBanner(); };
-    b.querySelector('#bpNo').onclick = function(){ try{ sessionStorage.setItem('bp_no_install','1'); }catch(_){} removeBanner(); };
+    b.querySelector('#bpNo').onclick = function(){ try{ localStorage.setItem('bp_install_snooze', Date.now()); }catch(_){} removeBanner(); };
   }
 
   /* hook into the existing enterApp(): runs after the customer unlocks with their PIN */
@@ -3050,8 +3082,8 @@ window.addEventListener('biashara-chat-ready', syncChat);
     try {
       if (window.__openNotif) { window.__openNotif = false; navigate('notifications'); }
       if (standalone()) api('/api/pwa/installed', { method: 'POST' }).catch(function(){});
-      if (document.body.classList.contains('bp-top')) removeBanner();   // the top bar is for register/login only; the bottom version follows below
-      setTimeout(function(){ askPermission(function(){ setTimeout(installBanner, 600); }); }, 1500);   // 1) notifications  2) install (if not shown yet)
+      removeBanner();   // the install banner is only for the first screens, never inside the app
+      setTimeout(function(){ askPermission(); }, 1500);   // notification prompt (the install banner only shows before login)
     } catch(e){}
     return r;
   };
