@@ -2,7 +2,7 @@
 // broadcast every notification to ALL subscribers.
 
 // --- YOUR EXISTING PWA CACHE CODE ---
-const CACHE_NAME = 'biashara-v56'; // Bumped: WhatsApp opens the app directly
+const CACHE_NAME = 'biashara-v57'; // Bumped: compact dashboard header
 const URLS_TO_CACHE = [
   '/',
   '/index.html',
