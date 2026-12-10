@@ -19,3 +19,5 @@ services:
         sync: false
       - key: AI_KB
         sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false

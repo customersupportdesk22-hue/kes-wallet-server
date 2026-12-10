@@ -10,6 +10,7 @@ const http = require('http');
 const path = require('path');
 const { setupChat } = require('./chat-server');
 const { setupPush } = require('./push');
+const { setupDailyNotify } = require('./daily-notify');
 const { validateKycPhotos, precheckPhoto } = require('./kyc-check');
 const app = express();
 app.use(cors());
@@ -545,6 +546,49 @@ app.post('/api/register/send-code', async (req, res) => {
   }
 });
 
+// Creates the customer, sends the welcome SMS/notification and pays the referral bonus. Used by email and Google sign-up.
+async function createCustomerAccount({ name, email, norm, county, hash, idNumber, referral, extra }) {
+    const userCode = generateReferralCode(name);
+    const accountNumber = await generateAccountNumber();
+    const result = await users.insertOne({
+      account_number: accountNumber,
+      name, email: email.toLowerCase(), phone: norm, county, password_hash: hash,
+      balance: 0, savings_balance: 0, role: 'user', status: 'active', id_number: idNumber || null,
+      referral_code: userCode, referred_by: null, kyc_status: 'unverified',
+      pwa_installed: false, is_email_verified: true, ...(extra || {}),
+      created_at: new Date(),
+      wallet_activated: false,
+      features: { savings: false, insurance: false, bills: false, airtime: false, scan: false }
+    });
+
+    const newUserId = result.insertedId.toString();
+
+    // Send Welcome SMS via Android Phone
+    await sendSMS(norm, `BIASHARA LOANS: Welcome, ${name.split(' ')[0]}! Your account is now active. Your account number is ${accountNumber}. Log in to set up your PIN.`);
+
+    notify(norm, 'Welcome!', `Welcome ${name.split(' ')[0]}! Your Biashara Loan wallet is ready.`, newUserId);
+
+    if (referral && String(referral).trim()) {
+      const refCode = String(referral).trim().toUpperCase();
+      const referrer = await users.findOne({ referral_code: refCode });
+      if (referrer && referrer._id.toString() !== newUserId) {
+        await users.updateOne({ _id: referrer._id }, { $inc: { balance: REFERRAL_BONUS } });
+        await users.updateOne({ _id: result.insertedId }, { $set: { referred_by: referrer._id.toString() } });
+        await txs.insertOne({
+          user_id: referrer._id.toString(), type: 'deposit', amount: REFERRAL_BONUS,
+          description: `Referral bonus — ${name.split(' ')[0]} joined`, reference: makeRef(),
+          status: 'completed', is_bonus: true, created_at: new Date(),
+        });
+        notify(referrer.phone, '💰 Referral Bonus!', `You earned KES ${REFERRAL_BONUS} referral bonus.`, referrer._id.toString());
+      }
+    }
+
+    const token = jwt.sign({ userId: newUserId }, JWT_SECRET, { expiresIn: '90d' });
+    const user = await users.findOne({ _id: result.insertedId });
+
+    return { token, user };
+}
+
 app.post('/api/register', async (req, res) => {
   try {
     const { name, email, phone, password, idNumber, referral, county } = req.body;
@@ -587,45 +631,8 @@ app.post('/api/register', async (req, res) => {
     }
 
     const hash = await bcrypt.hash(password, 10);
-    const userCode = generateReferralCode(name);
-    const accountNumber = await generateAccountNumber();
-    const result = await users.insertOne({
-      account_number: accountNumber,
-      name, email: email.toLowerCase(), phone: norm, county: countyClean, password_hash: hash,
-      balance: 0, savings_balance: 0, role: 'user', status: 'active', id_number: idNumber || null,
-      referral_code: userCode, referred_by: null, kyc_status: 'unverified',
-      pwa_installed: false, is_email_verified: true,
-      created_at: new Date(),
-      wallet_activated: false,
-      features: { savings: false, insurance: false, bills: false, airtime: false, scan: false }
-    });
-
-    const newUserId = result.insertedId.toString();
-
-    // Send Welcome SMS via Android Phone
-    await sendSMS(norm, `BIASHARA LOANS: Welcome, ${name.split(' ')[0]}! Your account is now active. Your account number is ${accountNumber}. Log in to set up your PIN.`);
-
-    notify(norm, 'Welcome!', `Welcome ${name.split(' ')[0]}! Your Biashara Loan wallet is ready.`, newUserId);
-
-    if (referral && String(referral).trim()) {
-      const refCode = String(referral).trim().toUpperCase();
-      const referrer = await users.findOne({ referral_code: refCode });
-      if (referrer && referrer._id.toString() !== newUserId) {
-        await users.updateOne({ _id: referrer._id }, { $inc: { balance: REFERRAL_BONUS } });
-        await users.updateOne({ _id: result.insertedId }, { $set: { referred_by: referrer._id.toString() } });
-        await txs.insertOne({
-          user_id: referrer._id.toString(), type: 'deposit', amount: REFERRAL_BONUS,
-          description: `Referral bonus — ${name.split(' ')[0]} joined`, reference: makeRef(),
-          status: 'completed', is_bonus: true, created_at: new Date(),
-        });
-        notify(referrer.phone, '💰 Referral Bonus!', `You earned KES ${REFERRAL_BONUS} referral bonus.`, referrer._id.toString());
-      }
-    }
-
-    const token = jwt.sign({ userId: newUserId }, JWT_SECRET, { expiresIn: '90d' });
-    const user = await users.findOne({ _id: result.insertedId });
-
-    res.json({ ok: true, token, user: sanitize(user) });
+    const out = await createCustomerAccount({ name, email, norm, county, hash, idNumber, referral });
+    res.json({ ok: true, token: out.token, user: sanitize(out.user) });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'Registration failed' });
@@ -645,6 +652,104 @@ app.post('/api/login', async (req, res) => {
   } catch (e) {
     res.status(500).json({ error: 'Login failed' });
   }
+});
+
+// ============ GOOGLE SIGN-IN ============
+// Needs GOOGLE_CLIENT_ID (Google Cloud Console -> Credentials -> OAuth client ID, type "Web application").
+const GOOGLE_CLIENT_ID = () => String(process.env.GOOGLE_CLIENT_ID || '').trim();
+
+app.get('/api/auth/config', (req, res) => {
+  res.json({ googleClientId: GOOGLE_CLIENT_ID() || null });
+});
+
+async function verifyGoogleCredential(credential) {
+  const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(String(credential || '')), { signal: AbortSignal.timeout(10000) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.aud !== GOOGLE_CLIENT_ID() || String(d.email_verified) !== 'true' || !d.email) {
+    throw new Error('Google sign-in could not be verified. Please try again.');
+  }
+  return { email: String(d.email).toLowerCase(), name: String(d.name || d.given_name || '').trim(), sub: String(d.sub || '') };
+}
+
+// Existing customer -> signed in. New customer -> we return the Google name/email and ask for phone + county next.
+app.post('/api/auth/google', async (req, res) => {
+  try {
+    if (!GOOGLE_CLIENT_ID()) return res.status(503).json({ error: 'Google sign-in is not available yet.' });
+    const g = await verifyGoogleCredential(req.body.credential);
+    const user = await users.findOne({ email: g.email });
+    if (user) {
+      if (user.role === 'admin') return res.status(403).json({ error: 'Admin accounts must sign in with email and password.' });
+      if (user.status === 'suspended') return res.status(403).json({ error: 'This account is suspended. Please contact support.' });
+      const token = jwt.sign({ userId: user._id.toString() }, JWT_SECRET, { expiresIn: '90d' });
+      return res.json({ ok: true, token, user: sanitize(user) });
+    }
+    const signup_token = jwt.sign({ g: 1, email: g.email, name: g.name, sub: g.sub }, JWT_SECRET, { expiresIn: '30m' });
+    res.json({ ok: true, needs_signup: true, signup_token, email: g.email, name: g.name });
+  } catch (e) {
+    res.status(400).json({ error: e.message || 'Google sign-in failed' });
+  }
+});
+
+app.post('/api/register/google', async (req, res) => {
+  try {
+    let g;
+    try { g = jwt.verify(String(req.body.signup_token || ''), JWT_SECRET); if (!g || !g.g || !g.email) throw new Error('x'); }
+    catch (_) { return res.status(400).json({ error: 'Your Google session expired. Please tap Continue with Google again.' }); }
+
+    const norm = normalizePhone(req.body.phone);
+    if (!/^254[17]\d{8}$/.test(norm)) return res.status(400).json({ error: 'Enter a valid Kenyan phone number, for example 0712 345 678.' });
+    if (norm === '254750140380') return res.status(400).json({ error: 'This phone number is reserved for administration.' });
+    const countyClean = String(req.body.county || '').trim();
+    if (!COUNTIES.includes(countyClean)) return res.status(400).json({ error: 'Please select a valid county.' });
+    if (await users.findOne({ $or: [{ email: g.email }, { phone: norm }] }, { projection: { _id: 1 } })) {
+      return res.status(400).json({ error: 'Email or phone already registered' });
+    }
+
+    if (SIGNUP_CODE_REQUIRED) {
+      const code = String(req.body.code || '').replace(/\D/g, '');
+      if (code.length !== 6) return res.status(400).json({ error: 'Enter the 6-digit verification code sent to your phone.', code_required: true });
+      const rec = await signupCodes.findOne({ phone: norm });
+      if (!rec || new Date() > new Date(rec.expires_at)) return res.status(400).json({ error: 'This code has expired. Please request a new one.', code_required: true });
+      if ((rec.attempts || 0) >= SIGNUP_CODE_MAX_ATTEMPTS) {
+        await signupCodes.deleteOne({ phone: norm });
+        return res.status(429).json({ error: 'Too many incorrect attempts. Please request a new code.', code_required: true });
+      }
+      if (!safeEqualHex(rec.code_hash, signupCodeDigest(norm, code))) {
+        await signupCodes.updateOne({ phone: norm }, { $inc: { attempts: 1 } });
+        return res.status(400).json({ error: 'Incorrect verification code. Please check and try again.', code_required: true });
+      }
+      await signupCodes.deleteOne({ phone: norm });
+    }
+
+    // Google customers have no password yet; this random one cannot be guessed. They can set one with "Forgot password" any time.
+    const hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
+    const out = await createCustomerAccount({
+      name: g.name || 'Customer', email: g.email, norm, county: countyClean, hash,
+      idNumber: null, referral: req.body.referral, extra: { auth_provider: 'google', google_sub: g.sub || null }
+    });
+    res.json({ ok: true, token: out.token, user: sanitize(out.user) });
+  } catch (e) {
+    console.error('Google registration error:', e);
+    res.status(500).json({ error: 'Registration failed' });
+  }
+});
+
+// ============ CUSTOMER LOCATION (asked after sign-in, with the customer's permission) ============
+app.put('/api/me/location', auth, async (req, res) => {
+  try {
+    const status = ['granted', 'denied', 'skipped'].includes(req.body.status) ? req.body.status : 'skipped';
+    const set = { location_prompt: { status, at: new Date() } };
+    if (status === 'granted') {
+      const lat = Number(req.body.lat), lng = Number(req.body.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+        return res.status(400).json({ error: 'Invalid location' });
+      }
+      // Rounded to about 100 m: enough for fraud checks and service coverage, not for tracking.
+      set.last_location = { lat: Math.round(lat * 1000) / 1000, lng: Math.round(lng * 1000) / 1000, accuracy_m: Math.round(Number(req.body.accuracy) || 0), at: new Date() };
+    }
+    await users.updateOne({ _id: new ObjectId(req.userId) }, { $set: set });
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: 'Could not save location' }); }
 });
 
 // ============ FORGOT PASSWORD (SMS code) ============
@@ -1942,6 +2047,12 @@ app.post('/api/wallet/transfer', auth, async (req, res) => {
       { type: 'money_received', transaction_id: inTx.insertedId.toString() });
 
     const updated = await getUserById(req.userId);
+
+    // SMS to both customers' phone numbers (sent in the background so the transfer never waits on the SMS gateway).
+    const kes = n => 'KES ' + Number(n).toLocaleString('en-KE');
+    sendSMS(sender.phone, `BIASHARA LOANS: You sent ${kes(amt)} to ${recipient.name} (${maskPhone(recipient.phone)}). New balance ${kes(updated.balance)}. Ref ${inTx.insertedId.toString().slice(-8).toUpperCase()}.`).catch(() => {});
+    sendSMS(recipient.phone, `BIASHARA LOANS: You received ${kes(amt)} from ${sender.name}. Log in to view your balance.`).catch(() => {});
+
     res.json({ balance: updated.balance, recipient: { name: recipient.name, phone: recipient.phone } });
   } catch (e) {
     console.error(e);
@@ -2279,6 +2390,7 @@ connectDB().then(async () => {
       return !!u && u.role === 'admin';
     }
   });
+  setupDailyNotify({ app, auth, getUserById, users, notifications, settings, db, ObjectId, sendSMS, getPushApi: () => pushApi, getChatIo: () => chatIo });
   server.listen(PORT, () => console.log('Server running on port ' + PORT));
 }).catch(err => {
   console.error('Startup failed:', err);
