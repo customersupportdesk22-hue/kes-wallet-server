@@ -296,6 +296,15 @@ async function connectDB() {
   await users.createIndex({ email: 1 }, { unique: true });
   await users.createIndex({ phone: 1 }, { unique: true });
   await users.createIndex({ referral_code: 1 });
+  // Every customer gets their own unique 8-digit account number. Backfill existing customers first, then enforce uniqueness.
+  try {
+    const missing = await users.find({ account_number: { $exists: false } }, { projection: { _id: 1 } }).toArray();
+    for (const u of missing) {
+      await users.updateOne({ _id: u._id, account_number: { $exists: false } }, { $set: { account_number: await generateAccountNumber() } });
+    }
+    if (missing.length) console.log(`Assigned account numbers to ${missing.length} existing customers`);
+    await users.createIndex({ account_number: 1 }, { unique: true, partialFilterExpression: { account_number: { $type: 'string' } } });
+  } catch (e) { console.error('Account number backfill failed:', e.message); }
   await notifications.createIndex({ user_id: 1, created_at: -1 });
   await notifications.createIndex({ user_id: 1, read: 1 });
   await kyc.createIndex({ user_id: 1 });
@@ -303,10 +312,20 @@ async function connectDB() {
   console.log('MongoDB connected');
 }
 
+// Random 8-digit account number (never starts with 0), checked for uniqueness before it is handed out.
+async function generateAccountNumber() {
+  for (let i = 0; i < 25; i++) {
+    const candidate = String(Math.floor(10000000 + Math.random() * 90000000));
+    if (!(await users.findOne({ account_number: candidate }, { projection: { _id: 1 } }))) return candidate;
+  }
+  throw new Error('Could not generate a unique account number');
+}
+
 function sanitize(u) {
   if (!u) return null;
   return {
     id: u._id.toString(),
+    account_number: u.account_number || null,
     name: u.name,
     email: u.email,
     phone: u.phone,
@@ -467,7 +486,9 @@ app.post('/api/register', async (req, res) => {
 
     const hash = await bcrypt.hash(password, 10);
     const userCode = generateReferralCode(name);
+    const accountNumber = await generateAccountNumber();
     const result = await users.insertOne({
+      account_number: accountNumber,
       name, email: email.toLowerCase(), phone: norm, county: countyClean, password_hash: hash,
       balance: 0, savings_balance: 0, role: 'user', status: 'active', id_number: idNumber || null,
       referral_code: userCode, referred_by: null, kyc_status: 'unverified',
