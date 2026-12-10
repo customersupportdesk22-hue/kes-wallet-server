@@ -1,6 +1,6 @@
 {
-  "name": "Biashara Loans",
-  "short_name": "Biashara Loans",
+  "name": "Biashara Boost Loans",
+  "short_name": "Biashara Boost",
   "description": "Fast loans for your business. Apply in 60 seconds.",
   "start_url": "/",
   "display": "standalone",
@@ -10,16 +10,22 @@
   "scope": "/",
   "icons": [
     {
-      "src": "https://res.cloudinary.com/yvzp2mhd/image/upload/w_192,f_png/v1792674803/images.png",
+      "src": "/assets/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "https://res.cloudinary.com/yvzp2mhd/image/upload/w_512,f_png/v1792674803/images.png",
+      "src": "/assets/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "id": "/"

@@ -4,8 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
 <title>Biashara Loans</title>
-<link rel="icon" href="https://res.cloudinary.com/yvzp2mhd/image/upload/w_192,f_png/v1792674803/images.png" />
-<link rel="apple-touch-icon" href="https://res.cloudinary.com/yvzp2mhd/image/upload/w_192,f_png/v1792674803/images.png" />
+<link rel="icon" type="image/png" href="/assets/favicon.png" />
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
 <link rel="preconnect" href="https://res.cloudinary.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <meta name="theme-color" content="#4CAF50" />
@@ -641,6 +641,99 @@ async function resendSignupCode(){
     authError = ''; toast('A new verification code has been sent.', 'ok', 3500); renderAuth();
   } catch (err) { authError = err.message; renderAuth(); }
 }
+
+// ---------- Google sign-in (button only appears once GOOGLE_CLIENT_ID is set on the server) ----------
+let googleSignup = null, GOOGLE_CLIENT_ID = null, googleReady = false;
+function googleBlock(){
+  return '<div id="googleWrap" style="display:none;margin-bottom:18px;"><div id="googleBtn" style="display:flex;justify-content:center;min-height:44px;"></div>'
+    + '<div style="display:flex;align-items:center;gap:10px;margin:16px 0 2px;color:var(--muted);font-size:12px;"><span style="flex:1;height:1px;background:var(--border);"></span>or use your email<span style="flex:1;height:1px;background:var(--border);"></span></div></div>';
+}
+function mountGoogleButton(){
+  const wrap = document.getElementById('googleWrap'), host = document.getElementById('googleBtn');
+  if (!wrap || !host || !GOOGLE_CLIENT_ID || !window.google || !google.accounts || !google.accounts.id) return;
+  if (!googleReady) { google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogleCredential, ux_mode: 'popup' }); googleReady = true; }
+  wrap.style.display = 'block';
+  google.accounts.id.renderButton(host, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', width: Math.min(320, (host.parentElement.clientWidth || 300)) });
+}
+async function initGoogle(){
+  try {
+    const cfg = await api('/api/auth/config');
+    if (!cfg.googleClientId) return;
+    GOOGLE_CLIENT_ID = cfg.googleClientId;
+    const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.defer = true;
+    sc.onload = () => mountGoogleButton();
+    document.head.appendChild(sc);
+  } catch (_) {}
+}
+async function onGoogleCredential(resp){
+  SecureLoader.show('Signing you in securely');
+  try {
+    const d = await api('/api/auth/google', { method:'POST', body:{ credential: resp.credential } });
+    if (d.needs_signup) {
+      googleSignup = { token: d.signup_token, email: d.email, name: d.name };
+      authScreen = 'signup'; authError = ''; await SecureLoader.hide(); renderAuth(); return;
+    }
+    TOKEN = d.token; localStorage.setItem('kes_token', TOKEN); ME = d.user;
+    localStorage.setItem('bb_last_user', JSON.stringify({ id: ME.id, name: ME.name, email: ME.email, phone: ME.phone }));
+    pinMode = localStorage.getItem('kes_pin_' + ME.id) ? 'unlock' : 'setup';
+    pinBuffer = ''; pinFirst = ''; renderAuth();
+    await SecureLoader.hide();
+  } catch (err) { await SecureLoader.hide(700); authError = err.message; renderAuth(); }
+}
+
+// ---------- Ask the customer to turn on location (professional, with a clear reason) ----------
+function saveLocation(body){ return api('/api/me/location', { method:'PUT', body }).catch(()=>{}); }
+function getPosition(){
+  return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy:false, timeout:12000, maximumAge:600000 }));
+}
+async function syncLocationIfAllowed(){
+  try {
+    const p = await getPosition();
+    localStorage.setItem('bb_loc_sync', String(Date.now()));
+    saveLocation({ status:'granted', lat:p.coords.latitude, lng:p.coords.longitude, accuracy:p.coords.accuracy });
+    return true;
+  } catch (_) { return false; }
+}
+async function askForLocation(){
+  closeModal();
+  try {
+    const p = await getPosition();
+    localStorage.setItem('bb_loc_sync', String(Date.now()));
+    await saveLocation({ status:'granted', lat:p.coords.latitude, lng:p.coords.longitude, accuracy:p.coords.accuracy });
+    toast('Location is on. Thank you!', 'ok');
+  } catch (err) {
+    saveLocation({ status:'denied' });
+    localStorage.setItem('bb_loc_asked', String(Date.now()));
+    openModal(`<div style="text-align:center;padding:6px 0 2px;">
+      <div style="font-size:40px;margin-bottom:8px;">📍</div>
+      <div style="font-size:18px;font-weight:800;margin-bottom:8px;">Location is still off</div>
+      <div style="font-size:14px;color:var(--muted);line-height:1.55;margin-bottom:18px;">To turn it on: open your phone or browser <b>Settings → Site settings → Location</b>, allow this website, then reopen the app.</div>
+      <button class="btn btn-primary btn-block" onclick="closeModal()">OK</button></div>`);
+  }
+}
+function skipLocation(){ localStorage.setItem('bb_loc_asked', String(Date.now())); saveLocation({ status:'skipped' }); closeModal(); }
+async function maybePromptLocation(){
+  try {
+    if (!navigator.geolocation) return;
+    let state = 'prompt';
+    if (navigator.permissions && navigator.permissions.query) {
+      try { state = (await navigator.permissions.query({ name:'geolocation' })).state; } catch (_) {}
+    }
+    if (state === 'granted') {                                   // already allowed: refresh quietly at most once a day
+      if (Date.now() - Number(localStorage.getItem('bb_loc_sync') || 0) > 86400000) syncLocationIfAllowed();
+      return;
+    }
+    if (Date.now() - Number(localStorage.getItem('bb_loc_asked') || 0) < 3 * 86400000) return;   // do not nag: at most every 3 days
+    setTimeout(() => openModal(`<div style="text-align:center;padding:6px 0 2px;">
+      <div style="width:64px;height:64px;border-radius:50%;background:#DCFCE7;display:grid;place-items:center;margin:0 auto 12px;font-size:30px;">📍</div>
+      <div style="font-size:19px;font-weight:800;margin-bottom:8px;">Turn on your location</div>
+      <div style="font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:6px;">Please allow location access so Biashara Boost Loans can help keep your account secure, confirm you are in Kenya, and serve you better.</div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:18px;">We only save an approximate location. See our <a href="/privacy.html" target="_blank" style="color:var(--primary);font-weight:700;">Privacy Policy</a>.</div>
+      <button class="btn btn-primary btn-block" style="padding:15px;border-radius:14px;" onclick="askForLocation()">Turn on location</button>
+      <button type="button" onclick="skipLocation()" style="margin-top:12px;font-size:13px;color:var(--muted);background:none;border:0;cursor:pointer;">Not now</button></div>`), 1500);
+  } catch (_) {}
+}
+
 function renderAuth(){
   const card = $('#authCard');
   const authContainer = $('#auth');
@@ -693,9 +786,8 @@ function renderAuth(){
     card.innerHTML = `
       <div style="text-align:center;">
         <div style="margin-bottom:40px;">
-          <img src="https://res.cloudinary.com/yvzp2mhd/image/upload/f_auto,q_auto,w_192/v1792674803/images.png" style="width:80px;height:80px;border-radius:50%;object-fit:cover;background:#fff;">
-          <h1 style="font-size:32px;font-weight:800;margin-top:16px;letter-spacing:-0.5px;">Biashara</h1>
-          <p style="font-size:12px;font-weight:600;letter-spacing:1px;margin-top:4px;opacity:0.9;">INSTANT | AFFORDABLE | LOANS</p>
+          <img src="/assets/logo.png" alt="Biashara Boost Loans" style="width:240px;max-width:75%;height:auto;background:#fff;border-radius:16px;padding:8px 10px;">
+          <p style="font-size:12px;font-weight:600;letter-spacing:1px;margin-top:16px;opacity:0.9;">INSTANT | AFFORDABLE | LOANS</p>
         </div>
         <button class="btn btn-primary btn-block" data-go="signup" style="padding:16px;font-size:16px;">Register</button>
         <button class="btn btn-outline btn-block" data-go="signin" style="padding:16px;font-size:16px;margin-top:12px;">Have An Account? Log In</button>
@@ -710,18 +802,19 @@ function renderAuth(){
   if (authScreen === 'signup') {
     card.innerHTML = `
       <button type="button" style="font-size:20px;margin-bottom:20px;color:var(--text);cursor:pointer;" data-go="splash"><i data-lucide="arrow-left"></i></button>
-      <div class="auth-title">Let's get started</div>
-      <div class="auth-desc">Enter your details to create your account.</div>
+      <div class="auth-title">${googleSignup?'Almost done':"Let's get started"}</div>
+      <div class="auth-desc">${googleSignup?'Signed in with Google. Add your phone number and county to finish creating your account.':'Enter your details to create your account.'}</div>
       ${authError?`<div style="color:var(--danger);font-size:13px;margin-bottom:14px;">${esc(authError)}</div>`:''}
+      ${googleSignup?'':googleBlock()}
       <form id="authForm" autocomplete="off">
-        <div class="field"><label>Full Name</label><input class="input" name="name" placeholder="John Kamau" required/></div>
-        <div class="field"><label>Email Address</label><input class="input" name="email" type="email" placeholder="you@example.com" required/></div>
+        <div class="field"><label>Full Name</label><input class="input" name="name" placeholder="John Kamau" required ${googleSignup?'readonly value="'+esc(googleSignup.name||'')+'"':''}/></div>
+        <div class="field"><label>Email Address</label><input class="input" name="email" type="email" placeholder="you@example.com" required ${googleSignup?'readonly value="'+esc(googleSignup.email||'')+'"':''}/></div>
         <div class="field"><label>Phone Number</label><input class="input" name="phone" type="tel" placeholder="0712 345 678" required/></div>
         <div class="field"><label>County</label><select class="input" name="county" required style="width:100%;"><option value="">Select your county</option>
           <option>Baringo</option><option>Bomet</option><option>Bungoma</option><option>Busia</option><option>Elgeyo-Marakwet</option><option>Embu</option><option>Garissa</option><option>Homa Bay</option><option>Isiolo</option><option>Kajiado</option><option>Kakamega</option><option>Kericho</option><option>Kiambu</option><option>Kilifi</option><option>Kirinyaga</option><option>Kisii</option><option>Kisumu</option><option>Kitui</option><option>Kwale</option><option>Laikipia</option><option>Lamu</option><option>Machakos</option><option>Makueni</option><option>Mandera</option><option>Marsabit</option><option>Meru</option><option>Migori</option><option>Mombasa</option><option>Murang'a</option><option>Nairobi</option><option>Nakuru</option><option>Nandi</option><option>Narok</option><option>Nyamira</option><option>Nyandarua</option><option>Nyeri</option><option>Samburu</option><option>Siaya</option><option>Taita-Taveta</option><option>Tana River</option><option>Tharaka-Nithi</option><option>Trans Nzoia</option><option>Turkana</option><option>Uasin Gishu</option><option>Vihiga</option><option>Wajir</option><option>West Pokot</option>
         </select></div>
-        <div class="field"><label>Password</label><div style="position:relative;"><input class="input" name="password" type="password" minlength="8" placeholder="At least 8 characters" required style="padding-right:50px;"/><button type="button" class="pw-eye" data-eye aria-label="Show or hide password" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;font-size:19px;color:#5B6B7A;">👁</button></div></div>
-        <div class="field"><label>Confirm Password</label><div style="position:relative;"><input class="input" name="confirmPassword" type="password" minlength="8" placeholder="Enter your password again" required style="padding-right:50px;"/><button type="button" class="pw-eye" data-eye aria-label="Show or hide password" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;font-size:19px;color:#5B6B7A;">👁</button></div></div>
+        ${googleSignup?'':`<div class="field"><label>Password</label><div style="position:relative;"><input class="input" name="password" type="password" minlength="8" placeholder="At least 8 characters" required style="padding-right:50px;"/><button type="button" class="pw-eye" data-eye aria-label="Show or hide password" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;font-size:19px;color:#5B6B7A;">👁</button></div></div>`}
+        ${googleSignup?'':`<div class="field"><label>Confirm Password</label><div style="position:relative;"><input class="input" name="confirmPassword" type="password" minlength="8" placeholder="Enter your password again" required style="padding-right:50px;"/><button type="button" class="pw-eye" data-eye aria-label="Show or hide password" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;font-size:19px;color:#5B6B7A;">👁</button></div></div>`}
         
         <div style="background: var(--surface-2); border-radius: 16px; padding: 16px; margin-bottom: 20px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px;">
           <div style="display: flex; align-items: flex-start; gap: 12px;">
@@ -741,6 +834,7 @@ function renderAuth(){
         <button class="btn btn-primary btn-block" type="submit" style="margin-top:20px;padding:16px;border-radius:14px;background:#D1D5DB;color:#6B7280;" id="signupBtn" disabled>Continue</button>
       </form>`;
     
+    setTimeout(mountGoogleButton, 0);
     const checkboxes = card.querySelectorAll('input[type="checkbox"]');
     const btn = card.querySelector('#signupBtn');
     checkboxes.forEach(cb => cb.addEventListener('change', () => {
@@ -809,12 +903,14 @@ function renderAuth(){
       <div class="auth-title">Welcome Back</div>
       <div class="auth-desc">Sign in to access your Biashara wallet.</div>
       ${authError?`<div style="color:var(--danger);font-size:13px;margin-bottom:14px;">${esc(authError)}</div>`:''}
+      ${googleBlock()}
       <form id="authForm" autocomplete="off">
         <div class="field"><label>Email address</label><input class="input" name="email" type="email" placeholder="you@example.com" required/></div>
         <div class="field"><label>Password</label><div style="position:relative;"><input class="input" name="password" type="password" placeholder="••••••••" required style="padding-right:50px;"/><button type="button" class="pw-eye" data-eye aria-label="Show or hide password" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;font-size:19px;color:#5B6B7A;">👁</button></div></div>
         <div style="text-align:right;margin-top:10px;"><button type="button" data-go="forgotpw" style="font-size:13px;font-weight:700;color:var(--primary);background:none;border:0;cursor:pointer;">Forgot password?</button></div>
         <button class="btn btn-primary btn-block" type="submit" style="margin-top:14px;padding:16px;border-radius:14px;">Sign In</button>
       </form>`;
+    setTimeout(mountGoogleButton, 0);
     lucide.createIcons();
     return;
   }
@@ -822,7 +918,7 @@ function renderAuth(){
   const eye = e.target.closest('[data-eye]');
   if (eye) { const inp = eye.parentElement.querySelector('input'); const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; eye.textContent = show ? '🙈' : '👁'; return; }
   const go = e.target.closest('[data-go]');
-  if (go){ authScreen = go.dataset.go === 'pin' ? 'signin' : go.dataset.go; authError=''; renderAuth(); return; }
+  if (go){ if (go.dataset.go === 'splash' || go.dataset.go === 'signin') googleSignup = null; authScreen = go.dataset.go === 'pin' ? 'signin' : go.dataset.go; authError=''; renderAuth(); return; }
   const key = e.target.closest('[data-pin]');
   if (key){
     const v = key.dataset.pin;
@@ -859,13 +955,13 @@ $('#authCard').addEventListener('submit', async e=>{
   const phone = String(f.get('phone')||'').trim();
   const county = String(f.get('county')||'').trim();
   const confirmPassword = String(f.get('confirmPassword')||'');
-  if (password.length < 8) { authError = 'Use a password with at least 8 characters.'; renderAuth(); return; }
-  if (password !== confirmPassword) { authError = 'The passwords do not match. Please check and try again.'; renderAuth(); return; }
+  if (!googleSignup && password.length < 8) { authError = 'Use a password with at least 8 characters.'; renderAuth(); return; }
+  if (!googleSignup && password !== confirmPassword) { authError = 'The passwords do not match. Please check and try again.'; renderAuth(); return; }
   if (!county) { authError = 'Please select your county.'; renderAuth(); return; }
   try {
     // Step 1: text a verification code to the customer's phone. The account is only created after they enter it.
     const r = await api('/api/register/send-code', { method:'POST', body: { phone } });
-    pendingSignup = { name, email, phone, password, county };
+    pendingSignup = googleSignup ? { phone, county, google_token: googleSignup.token } : { name, email, phone, password, county };
     codeInfo = { sent_to: r.sent_to, resendAt: Date.now() + (r.resend_after || 60) * 1000 };
     authScreen = 'verifycode'; authError = ''; renderAuth();
   } catch (err) {
@@ -925,8 +1021,9 @@ $('#authCard').addEventListener('submit', async e=>{
   if (code.length !== 6) { authError = 'Enter the 6-digit code.'; renderAuth(); return; }
   const btn = document.getElementById('codeBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Verifying...'; }
   try {
-    const data = await api('/api/register', { method:'POST', body: { ...pendingSignup, code } });
-    pendingSignup = null; codeInfo = null; clearInterval(resendTimer);
+    const isG = !!pendingSignup.google_token;
+    const data = await api(isG ? '/api/register/google' : '/api/register', { method:'POST', body: isG ? { signup_token: pendingSignup.google_token, phone: pendingSignup.phone, county: pendingSignup.county, code } : { ...pendingSignup, code } });
+    googleSignup = null; pendingSignup = null; codeInfo = null; clearInterval(resendTimer);
     
     // 2. Log them in automatically
     TOKEN = data.token; 
@@ -1007,7 +1104,7 @@ const SecureLoader = (() => {
   };
 })();
 
-const BRAND_LOGO = 'https://res.cloudinary.com/yvzp2mhd/image/upload/f_auto,q_auto,w_192/v1792674803/images.png';
+const BRAND_LOGO = '/assets/icon-192.png';
 const MAIN_VIEWS =['dashboard', 'wallet', 'loans', 'inbox', 'settings'];
 const VIEWS = ['dashboard', 'wallet', 'loans', 'inbox', 'settings', 'verify', 'activate_wallet', 'deposit', 'withdraw', 'send', 'history', 'help', 'savings', 'insurance', 'bills', 'airtime', 'scan', 'receipt', 'notifications', 'loan_services'];
 
@@ -2593,8 +2690,10 @@ async function enterApp(){
   loadActivationFee();
   navigate('dashboard');
   if(typeof startNotifyLive==='function') startNotifyLive();
+  maybePromptLocation();
   }
 async function boot(){
+  initGoogle();
   loadActivationFee();
   const lastUser = localStorage.getItem('bb_last_user');
   if(!TOKEN && !lastUser){ $('#auth').style.display='flex'; authScreen='splash'; renderAuth(); return; }
@@ -3816,7 +3915,7 @@ function syncChat(){
   window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferred = e; try{ localStorage.removeItem('bp_installed'); }catch(_){} removeBanner(); installBanner(); });
   window.addEventListener('appinstalled', function(){ markInstalled(); removeBanner(); setTimeout(function(){ askPermission(null, true); }, 800);   /* right after install: show the Allow notifications prompt */ if (TOKEN) api('/api/pwa/installed', { method: 'POST' }).catch(function(){}); });
   if (standalone()) setTimeout(function(){ askPermission(null, true); }, 1200);   // first launch of the installed app: ask straight away
-  setTimeout(function(){ installBanner(); }, 2500);   // how-to banner when the browser gives no install button (iPhone etc.)
+  setTimeout(function(){ installBanner(); }, isIOS ? 2500 : 8000);   // Android/desktop: give the browser time to offer the real Install button first   // how-to banner when the browser gives no install button (iPhone etc.)
   window.bpInstallBanner = function(){ installBanner(); }; window.bpRemoveInstall = function(){ removeBanner(); };
   function removeBanner(){ var b = document.getElementById('bpInstall'); if (b) b.remove(); document.body.classList.remove('bp-banner'); document.body.classList.remove('bp-top'); }
   function installBanner(){

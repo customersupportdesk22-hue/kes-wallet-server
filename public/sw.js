@@ -104,7 +104,9 @@ self.addEventListener('push', (event) => {
     open.forEach((c) => c.postMessage({ type: 'push-received', title }));
     await self.registration.showNotification(title, {
       body: d.body || '',
-      icon: 'https://res.cloudinary.com/yvzp2mhd/image/upload/w_192,f_png/v1792674803/images.png',
+      icon: '/assets/icon-192.png',
+      badge: '/assets/favicon.png',
+      timestamp: Date.now(),
       tag: d.tag || undefined,
       renotify: true,            // sound + vibration every time
       silent: false,             // use the phone's notification tone
