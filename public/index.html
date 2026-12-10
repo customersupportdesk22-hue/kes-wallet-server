@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="https://res.cloudinary.com/yvzp2mhd/image/upload/w_192,f_png/v1792674803/images.png" />
 <link rel="preconnect" href="https://res.cloudinary.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<meta name="theme-color" content="#0B3A5B" />
+<meta name="theme-color" content="#4CAF50" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -21,9 +21,9 @@
     --bg:#F5F8FA;--surface:#ffffff;--surface-2:#F0F2F5;--surface-3:#E2E8F0;
     --border:#E2E8F0;--border-2:#CBD5E1;--text:#1E293B;--muted:#64748B;
     --dim:#94A3B8;
-    --primary:#0B3A5B; --primary-light:#124E78; --secondary:#22C55E; --accent:#0B3A5B;
-    --gradient:linear-gradient(180deg, #0B3A5B 0%, #072B45 100%);
-    --gradient-top:linear-gradient(135deg, #0B3A5B 0%, #072B45 100%);
+    --primary:#1A9B3C; --primary-light:#2EB44A; --secondary:#22C55E; --accent:#1A9B3C;
+    --gradient:linear-gradient(180deg, #1A9B3C 0%, #14802F 100%);
+    --gradient-top:linear-gradient(135deg, #4CAF50 0%, #43A047 100%);
     --radius:16px;--shadow:0 4px 12px rgba(0,0,0,.03);
     --font:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
   }
@@ -42,7 +42,7 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
   button:focus-visible,a:focus-visible,[role=button]:focus-visible{outline:3px solid rgba(22,122,99,.45);outline-offset:2px;}
   @media (hover:hover) and (pointer:fine){.btn-primary:hover{filter:brightness(1.06)}}
   @media (hover:none){.btn:active{filter:brightness(.96);transform:none}}
-  .btn-primary{background:var(--primary);color:#ffffff;box-shadow:0 4px 12px rgba(0,59,92,0.2)}
+  .btn-primary{background:var(--primary);color:#ffffff;box-shadow:0 4px 12px rgba(26,155,60,0.2)}
   .btn-primary:hover{background:var(--primary-light)}
   .btn-outline{background:transparent;border:1px solid var(--border-2);color:var(--text)}
   .btn-ghost{background:var(--surface-2);color:var(--text)}
@@ -78,6 +78,34 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
 .main{display:flex;flex-direction:column;min-width:0;padding-bottom:80px}
 
 .app-header{background:var(--gradient-top);padding:max(14px,env(safe-area-inset-top,0px)) 18px 42px 18px;border-radius:0 0 24px 24px;color:#fff;position:relative;}
+.app-header.dash-header{padding-bottom:14px;border-radius:0;}
+.hamburger{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;background:transparent;border:0;color:#fff;margin-left:-8px;}
+.hamburger svg{width:34px;height:34px;}
+.brand-logo{width:40px;height:40px;border-radius:50%;object-fit:cover;background:#fff;flex:0 0 40px;}
+.brand-word{font-size:19px;font-weight:800;letter-spacing:-.3px;color:#fff;white-space:nowrap;}
+.acct-pill{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;background:#fff;border:1px solid var(--border);border-radius:30px;box-shadow:0 2px 8px rgba(0,0,0,.04);cursor:pointer;min-width:0;}
+.acct-pill .ap-ico{width:34px;height:34px;border-radius:50%;background:#22A845;color:#fff;display:grid;place-items:center;flex:0 0 34px;}
+.acct-pill{flex:0 0 auto}
+@media(max-width:400px){.acct-pill .ap-ico{display:none}.acct-pill{padding:7px 13px}.acct-pill .ap-v{font-size:14px}}
+.acct-pill .ap-l{font-size:11px;color:var(--muted);font-weight:600;line-height:1.2;}
+.acct-pill .ap-v{font-size:15px;font-weight:800;color:var(--primary);letter-spacing:.5px;line-height:1.2;}
+/* Slide-out menu (the 3 lines) */
+#drawerOverlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10001;opacity:0;pointer-events:none;transition:opacity .25s ease;}
+#drawerOverlay.on{opacity:1;pointer-events:auto;}
+#appDrawer{position:fixed;top:0;bottom:0;left:0;width:78%;max-width:320px;background:linear-gradient(180deg,#27AE4B 0%,#22A244 60%,#3DB75D 100%);color:#fff;z-index:10002;transform:translateX(-102%);transition:transform .28s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;box-shadow:6px 0 24px rgba(0,0,0,.25);overflow-y:auto;}
+#appDrawer.on{transform:translateX(0);}
+.dr-head{display:flex;align-items:center;gap:12px;padding:max(26px,env(safe-area-inset-top,0px)) 16px 18px;border-bottom:1px solid rgba(255,255,255,.35);position:relative;}
+.dr-head img{width:56px;height:56px;border-radius:50%;background:#fff;object-fit:cover;flex:0 0 56px;}
+.dr-name{font-size:16px;font-weight:800;text-transform:uppercase;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;padding-right:26px;}
+.dr-acc{font-size:14px;font-weight:800;color:#FDE047;margin-top:3px;letter-spacing:.3px;}
+.dr-close{position:absolute;right:12px;top:max(14px,env(safe-area-inset-top,0px));width:32px;height:32px;display:grid;place-items:center;color:#fff;font-size:0;}
+.dr-item{display:flex;align-items:center;gap:16px;padding:14px 18px;font-size:18px;font-weight:700;color:#fff;width:100%;text-align:left;}
+.dr-item .dr-ico{width:40px;height:40px;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;flex:0 0 40px;}
+.dr-item .dr-ico i{width:20px;height:20px;}
+.dr-item.active{background:rgba(255,255,255,.28);}
+.dr-badge{margin-left:auto;background:#ef4444;color:#fff;font-size:11px;font-weight:800;min-width:20px;height:20px;padding:0 6px;border-radius:10px;display:grid;place-items:center;}
+.dr-foot{margin-top:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;border-top:1px solid rgba(255,255,255,.25);}
+.dr-foot img{width:44px;height:44px;border-radius:50%;background:#fff;object-fit:cover;}
 .header-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:0;gap:12px;}
 .hdr-left{display:flex;align-items:center;gap:11px;min-width:0}
 .hdr-text{min-width:0;line-height:1.2}
@@ -96,9 +124,9 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
 
 /* Premium Dark Wallet Card */
 .wallet-card{
-  background: linear-gradient(100deg, rgba(7,43,69,.95) 0%, rgba(11,58,91,.84) 55%, rgba(11,58,91,.58) 100%), url('/assets/kenyan-currency-wallet.jpg') center/cover no-repeat, #0B3A5B;
+  background: radial-gradient(ellipse 70% 90% at 100% 100%, rgba(10,110,40,.55) 0%, transparent 60%), linear-gradient(100deg, #12A42B 0%, #34C03A 50%, #86D52E 100%);
   border-radius:24px; padding:24px; margin:-25px 10px 20px 10px;
-  box-shadow: 0 12px 32px rgba(0, 59, 92, 0.25);
+  box-shadow: 0 12px 32px rgba(26,155,60,0.30);
   position:relative; z-index:10; color: #fff;
   overflow: hidden;
 }
@@ -119,7 +147,7 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
   .bb-stat{background:#fff;border:1px solid var(--border);border-radius:16px;padding:15px;min-width:0;}
   .bb-stat-label{font-size:11px;color:var(--muted);font-weight:600;margin-bottom:7px;}
   .bb-stat-value{font-size:17px;font-weight:800;color:var(--text);overflow-wrap:anywhere;}
-  .bb-profile-hero{margin:18px 20px 20px;padding:24px 18px;text-align:center;border-radius:22px;background:linear-gradient(135deg,#0B3A5B,#124E78 65%,#124E78);color:#fff;box-shadow:0 10px 25px rgba(0,59,92,.14);}
+  .bb-profile-hero{margin:18px 20px 20px;padding:24px 18px;text-align:center;border-radius:22px;background:linear-gradient(135deg,#1A9B3C,#2EB44A 65%,#2EB44A);color:#fff;box-shadow:0 10px 25px rgba(26,155,60,.14);}
   .bb-profile-avatar{width:88px;height:88px;border-radius:50%;margin:0 auto 12px;border:3px solid rgba(255,255,255,.8);overflow:hidden;display:grid;place-items:center;background:rgba(255,255,255,.18);font-size:28px;font-weight:800;}
   .bb-profile-avatar img{width:100%;height:100%;object-fit:cover;}
   .bb-detail-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:13px 0;border-bottom:1px solid var(--border);font-size:13px;}
@@ -188,7 +216,7 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
 
 .bn.active{ color:var(--primary); }
 .bn.active .bni{
-  background: rgba(0, 59, 92, 0.08); 
+  background: rgba(26,155,60,0.08); 
   transform: translateY(-3px); 
 }
 
@@ -251,7 +279,7 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
 }
 .bb-tab.bb-tab-active { 
   background: var(--primary); border-color: var(--primary); color: #fff; 
-  box-shadow: 0 4px 12px rgba(0,59,92,0.2);
+  box-shadow: 0 4px 12px rgba(26,155,60,0.2);
 }
 
 /* Premium Input Fields */
@@ -260,16 +288,16 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
   border:1.5px solid var(--border); outline:none; transition:0.2s; font-size:14.5px; font-weight:500;
 }
 .bb-panel input:focus, .bb-panel select:focus { 
-  border-color:var(--primary); box-shadow:0 0 0 3px rgba(0,59,92,0.1); 
+  border-color:var(--primary); box-shadow:0 0 0 3px rgba(26,155,60,0.1); 
 }
 .bb-panel label { font-size:12px; font-weight:700; color:var(--text); margin-bottom:8px; }
 
 /* The Submit Button */
 .bb-btn {
   width:100%; padding:18px; border-radius:14px;
-  background: linear-gradient(135deg, #0B3A5B 0%, #124E78 100%);
+  background: linear-gradient(135deg, #1A9B3C 0%, #2EB44A 100%);
   color:#fff; font-weight:800; font-size:16px; margin-top:24px; border:none; 
-  cursor:pointer; box-shadow: 0 8px 24px -8px rgba(0,59,92,0.5); transition: 0.2s;
+  cursor:pointer; box-shadow: 0 8px 24px -8px rgba(26,155,60,0.5); transition: 0.2s;
 }
 .bb-btn:active { transform: scale(0.98); }
   .bb-legal-links{display:flex;flex-direction:column;gap:10px;margin-top:8px}
@@ -368,7 +396,7 @@ body.bp-banner .social-proof-popup{bottom:292px}
 
 /* ---- v5 upgrade: install banner light + chat button never covers it; KYC progress bars ---- */
 body.bp-top #auth{padding-top:84px}
-#waFab{position:fixed;right:16px;bottom:88px;z-index:10000;display:none;align-items:center;gap:7px;height:42px;padding:0 14px 0 11px;background:#25D366;color:#fff;border-radius:999px;font-size:13px;font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(11,58,91,.22);-webkit-tap-highlight-color:transparent;transition:transform .15s}
+#waFab{position:fixed;right:16px;bottom:88px;z-index:10000;display:none;align-items:center;gap:7px;height:42px;padding:0 14px 0 11px;background:#25D366;color:#fff;border-radius:999px;font-size:13px;font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(26,155,60,.22);-webkit-tap-highlight-color:transparent;transition:transform .15s}
 #waFab.on{display:flex}
 #waFab:active{transform:scale(.95)}
 #waFab svg{width:20px;height:20px;fill:#fff;flex:0 0 20px}
@@ -387,7 +415,7 @@ body.bp-banner #waFab{bottom:236px}
 .kyc-ptxt{font-size:11.5px;color:var(--muted);margin-top:5px;min-height:15px}
 .kyc-ptxt.ok{color:#15803D;font-weight:700}
 .kyc-ptxt.err{color:#B91C1C;font-weight:700}
-#kycUploadBox{display:none;position:fixed;inset:0;background:rgba(7,43,69,.88);z-index:100000;align-items:center;justify-content:center;padding:24px}
+#kycUploadBox{display:none;position:fixed;inset:0;background:rgba(20,128,47,.88);z-index:100000;align-items:center;justify-content:center;padding:24px}
 #kycUploadBox .in{background:#fff;border-radius:20px;padding:24px;width:100%;max-width:360px;text-align:center}
 </style>
 </head><body><div id="auth">
@@ -400,6 +428,8 @@ body.bp-banner #waFab{bottom:236px}
     <div id="viewRoot"></div>
   </div>
   <nav class="bottom-nav" id="bottomNav"></nav>
+  <div id="drawerOverlay" onclick="closeDrawer()"></div>
+  <aside id="appDrawer" aria-label="Menu"></aside>
 </div>
 
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
@@ -715,21 +745,23 @@ async function handlePin(){
   authError='Incorrect PIN.'; pinBuffer=''; renderAuth();
 }
 
-const MAIN_VIEWS = ['dashboard', 'wallet', 'loans', 'settings'];
-const VIEWS = ['dashboard', 'wallet', 'loans', 'settings', 'verify', 'activate_wallet', 'deposit', 'withdraw', 'send', 'history', 'help', 'savings', 'insurance', 'bills', 'airtime', 'scan', 'receipt', 'notifications', 'loan_services'];
+const BRAND_LOGO = 'https://res.cloudinary.com/yvzp2mhd/image/upload/f_auto,q_auto,w_192/v1792674803/images.png';
+const MAIN_VIEWS =['dashboard', 'wallet', 'loans', 'inbox', 'settings'];
+const VIEWS = ['dashboard', 'wallet', 'loans', 'inbox', 'settings', 'verify', 'activate_wallet', 'deposit', 'withdraw', 'send', 'history', 'help', 'savings', 'insurance', 'bills', 'airtime', 'scan', 'receipt', 'notifications', 'loan_services'];
 
 function navItems(){
   return [
     {id:'dashboard', label:'Home', icon:'home'},
     {id:'wallet', label:'Wallet', icon:'wallet'},
     {id:'loans', label:'Loans', icon:'banknote'},
+    {id:'inbox', label:'Inbox', icon:'mail'},
     {id:'settings', label:'Account', icon:'user-round'}
   ];
 }function renderNav(){
   const items = navItems();
   $('#bottomNav').innerHTML = items.map(it=>`
     <button class="bn ${view===it.id?'active':''}" data-nav="${it.id}">
-      <div class="bni"><i data-lucide="${it.icon}"></i></div>
+      <div class="bni" style="position:relative;"><i data-lucide="${it.icon}"></i>${(it.id==='inbox' && CACHE.unreadNotifications>0) ? `<span style="position:absolute;top:0;right:9px;background:#ef4444;color:#fff;font-size:9px;font-weight:800;min-width:16px;height:16px;padding:0 4px;display:flex;align-items:center;justify-content:center;border-radius:8px;">${CACHE.unreadNotifications>9?'9+':CACHE.unreadNotifications}</span>` : ''}</div>
       <span>${esc(it.label)}</span>
     </button>`).join('');
   lucide.createIcons();
@@ -811,15 +843,15 @@ function renderView(){
   const header = $('#appHeader');
   
   if (MAIN_VIEWS.includes(view)) {
-    header.className = 'app-header';
+    header.className = 'app-header' + (view === 'dashboard' ? ' dash-header' : '');
     header.innerHTML = `
       <div class="header-top">
         <div class="hdr-left">
         ${view === 'dashboard' ?
-          `<div class="avatar">${current().selfie ? `<img src="${current().selfie}" alt="Profile">` : initials(current().name)}</div>
-           <div class="hdr-text"><div class="hdr-hello">${greetingWord()}</div><div class="hdr-name">${esc(firstNameTitle())}</div></div>` :
+          `<button class="hamburger" type="button" aria-label="Open menu" onclick="openDrawer()"><svg viewBox="0 0 34 34" fill="#fff"><rect x="3" y="6" width="28" height="4.5" rx="2.25"/><rect x="3" y="14.75" width="28" height="4.5" rx="2.25"/><rect x="3" y="23.5" width="28" height="4.5" rx="2.25"/></svg></button>
+           <img class="brand-logo" src="${BRAND_LOGO}" alt="Biashara Loans"><span class="brand-word">Biashara Loans</span>` :
           `<button class="icon-btn" data-nav="dashboard" style="background:transparent; border:none;"><i data-lucide="arrow-left" style="width:22px; height:22px;"></i></button>
-           <div class="hdr-title">${view === 'wallet' ? 'Biashara Wallet' : (view === 'loans' ? 'Loans' : 'My Account')}</div>`
+           <div class="hdr-title">${view === 'wallet' ? 'Biashara Wallet' : (view === 'loans' ? 'Loans' : (view === 'inbox' ? 'Inbox' : 'My Account'))}</div>`
         }
         </div>
         <div class="header-icons">
@@ -835,6 +867,7 @@ function renderView(){
     if (view === 'dashboard') root.innerHTML = viewDashboard();
     if (view === 'wallet') root.innerHTML = viewWallet();
     if (view === 'loans') root.innerHTML = viewLoans();
+    if (view === 'inbox') root.innerHTML = viewInbox();
     if (view === 'settings') root.innerHTML = viewSettings();
   } else {
     header.className = 'sub-header';
@@ -888,7 +921,11 @@ function viewDashboard(){
   const activeLoan = (CACHE.loans || []).find(l => l.status === 'active');
   return `
     ${notificationBanner()}
-    <div class="wallet-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 20px 14px;">
+      <div style="min-width:0;"><div style="font-size:19px;font-weight:600;color:var(--text);">${greetingWord()}</div><div style="font-size:27px;font-weight:800;color:var(--primary);line-height:1.1;letter-spacing:-.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(firstNameTitle())}</div></div>
+      <div class="acct-pill" onclick="copyAccountNumber()" title="Tap to copy"><span class="ap-ico"><i data-lucide="hash" style="width:18px;height:18px;"></i></span><span><div class="ap-l">Account No.</div><div class="ap-v">${esc(current().account_number || '—')}</div></span></div>
+    </div>
+    <div class="wallet-card" style="margin-top:0;">
   <div class="wallet-label" style="justify-content: space-between;">
     <span style="display:flex; align-items:center; gap:6px;">
       <i data-lucide="wallet" style="width:16px;height:16px;"></i> Biashara Wallet
@@ -910,7 +947,7 @@ function viewDashboard(){
 </div>
     <div class="bb-wallet-shortcut" data-nav="wallet">
       <div style="display:flex;align-items:center;gap:11px;">
-        <div style="width:40px;height:40px;border-radius:13px;background:#E0F2FE;color:#0369A1;display:grid;place-items:center;"><i data-lucide="wallet" style="width:20px;height:20px;"></i></div>
+        <div style="width:40px;height:40px;border-radius:13px;background:#DCFCE7;color:#15803D;display:grid;place-items:center;"><i data-lucide="wallet" style="width:20px;height:20px;"></i></div>
         <div><div style="font-size:13px;font-weight:800;">Wallet overview</div><div style="font-size:11px;color:var(--muted);">Balance, activity and transactions</div></div>
       </div>
       <i data-lucide="chevron-right" style="color:var(--muted);width:19px;height:19px;"></i>
@@ -933,18 +970,18 @@ function viewDashboard(){
     </div>` : ''}
 
     ${(!current().wallet_activated && current().unlock_full_access_visible !== false) ? `
-    <div class="loan-banner" onclick="showActivationModal()" style="background:linear-gradient(135deg, #F0F9FF 0%, #E0F2FE 100%); border:1px solid #BAE6FD; margin-bottom: 20px;">
+    <div class="loan-banner" onclick="showActivationModal()" style="background:linear-gradient(135deg, #F0F9FF 0%, #DCFCE7 100%); border:1px solid #BAE6FD; margin-bottom: 20px;">
       <div>
-        <h4 style="color:#0369A1; display:flex; align-items:center; gap:6px;">
+        <h4 style="color:#15803D; display:flex; align-items:center; gap:6px;">
           <i data-lucide="award" style="width:18px;height:18px;"></i> Unlock Full Access
         </h4>
         <p style="color:#0C4A6E; font-size:12.5px; line-height: 1.4; margin-bottom: 8px;">
           Deposit <b>KES ${feeStr()}</b> to activate your wallet, unlock all features, and access high loan limits.
         </p>
-        <span style="color:#0284C7; font-weight:700;">Upgrade Now <i data-lucide="arrow-right" style="width:14px;height:14px;"></i></span>
+        <span style="color:#16A34A; font-weight:700;">Upgrade Now <i data-lucide="arrow-right" style="width:14px;height:14px;"></i></span>
       </div>
       <div style="width:50px; height:50px; border-radius:50%; background:#fff; display:flex; justify-content:center; align-items:center; box-shadow:0 4px 10px rgba(2,132,199,0.15);">
-        <i data-lucide="zap" style="color:#0284C7; width:24px; height:24px;"></i>
+        <i data-lucide="zap" style="color:#16A34A; width:24px; height:24px;"></i>
       </div>
     </div>` : ''}
     
@@ -968,7 +1005,7 @@ function viewDashboard(){
      <div class="section-header"><h3>Quick Actions</h3></div>
 <div class="products-grid" style="grid-template-columns:repeat(4,1fr); gap:8px;">
   <div class="product-item" data-nav="send">
-    <div class="product-icon" style="background: #E0F2FE; color: #0284C7;"><i data-lucide="credit-card"></i></div>
+    <div class="product-icon" style="background: #DCFCE7; color: #16A34A;"><i data-lucide="credit-card"></i></div>
     <span style="font-size:10px;">Pay</span>
   </div>
   <div class="product-item" data-action="info" data-feature="Bills">
@@ -1003,7 +1040,7 @@ function viewDashboard(){
     <div class="section-header"><h3>Discover Our Products</h3></div>
     <div class="products-grid">
       <div class="product-item" data-nav="loans">
-        <div class="product-icon" style="background: #E0F2FE; color: #0284C7;"><i data-lucide="banknote"></i></div>
+        <div class="product-icon" style="background: #DCFCE7; color: #16A34A;"><i data-lucide="banknote"></i></div>
         <span>Loans</span>
       </div>
       <div class="product-item" data-action="info" data-feature="Insurance">
@@ -1019,18 +1056,18 @@ function viewDashboard(){
     <div class="section-header"><h3>Recent Activity</h3><a data-nav="history">View All</a></div>
 
 ${activeLoan ? `
-<div class="loan-banner" onclick="navigate('history')" style="background: linear-gradient(135deg, #E0F2FE 0%, #BAE6FD 100%); border: 2px solid #38BDF8; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(56, 189, 248, 0.2);">
+<div class="loan-banner" onclick="navigate('history')" style="background: linear-gradient(135deg, #DCFCE7 0%, #BAE6FD 100%); border: 2px solid #38BDF8; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(56, 189, 248, 0.2);">
   <div>
-    <h4 style="color: #0369A1; display: flex; align-items: center; gap: 6px;">
+    <h4 style="color: #15803D; display: flex; align-items: center; gap: 6px;">
       <i data-lucide="party-popper" style="width: 20px; height: 20px;"></i> Loan Approved!
     </h4>
     <p style="color: #0C4A6E; font-size: 13px; line-height: 1.4; margin-bottom: 8px;">
       Your loan of <b>KES ${Number(activeLoan.amount).toLocaleString()}</b> is ready. Tap here to view your official receipt.
     </p>
-    <span style="color: #0284C7; font-weight: 800; font-size: 14px;">View Receipt <i data-lucide="arrow-right" style="width: 16px; height: 16px;"></i></span>
+    <span style="color: #16A34A; font-weight: 800; font-size: 14px;">View Receipt <i data-lucide="arrow-right" style="width: 16px; height: 16px;"></i></span>
   </div>
   <div style="width: 55px; height: 55px; border-radius: 50%; background: #fff; display: flex; justify-content: center; align-items: center; box-shadow: 0 4px 10px rgba(2,132,199,0.15);">
-    <i data-lucide="receipt" style="color: #0284C7; width: 28px; height: 28px;"></i>
+    <i data-lucide="receipt" style="color: #16A34A; width: 28px; height: 28px;"></i>
   </div>
 </div>
 ` : ''}
@@ -1071,7 +1108,7 @@ ${activeLoan ? `
   <div class="card" style="padding:0; overflow:hidden; border:none; box-shadow: 0 8px 24px rgba(0,0,0,0.08); margin-bottom: 16px;">
     
     <!-- Premium Gradient Header -->
-    <div style="background: linear-gradient(135deg, #0B3A5B 0%, #124E78 100%); padding: 20px; color: #fff;">
+    <div style="background: linear-gradient(135deg, #1A9B3C 0%, #2EB44A 100%); padding: 20px; color: #fff;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
         <span style="font-size:13px; font-weight:600; opacity:0.9;">Loan Amount</span>
         <span style="font-size:11px; font-weight:800; background:rgba(255,255,255,0.2); padding:4px 10px; border-radius:20px; backdrop-filter:blur(4px);">${l.status.toUpperCase()}</span>
@@ -1200,7 +1237,7 @@ function viewKyc(){
   const idNumber = window.pendingKycId || '';
   return `
     <div style="max-width:760px;margin:0 auto;padding:18px 16px 36px;">
-      <div style="background:linear-gradient(135deg,#0B3A5B,#124E78);color:#fff;border-radius:20px;padding:24px 20px;margin-bottom:18px;box-shadow:0 10px 28px rgba(0,59,92,.16);">
+      <div style="background:linear-gradient(135deg,#1A9B3C,#2EB44A);color:#fff;border-radius:20px;padding:24px 20px;margin-bottom:18px;box-shadow:0 10px 28px rgba(26,155,60,.16);">
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
           <div style="width:48px;height:48px;border-radius:15px;background:rgba(255,255,255,.16);display:grid;place-items:center;"><i data-lucide="shield-check" style="width:25px;height:25px;"></i></div>
           <div><div style="font-size:20px;font-weight:850;">Verify your identity</div><div style="font-size:12px;opacity:.85;margin-top:3px;">Secure identity confirmation</div></div>
@@ -1265,6 +1302,7 @@ function viewSettings(){
     <div class="section-header"><h3>Personal information</h3></div>
     <div class="card" style="padding:8px 16px;">
       <div class="bb-detail-row"><span class="bb-detail-label">Full name</span><span class="bb-detail-value">${esc(u.name || '—')}</span></div>
+      <div class="bb-detail-row"><span class="bb-detail-label">Account number</span><span class="bb-detail-value">${esc(u.account_number || '—')}</span></div>
       <div class="bb-detail-row"><span class="bb-detail-label">Phone number</span><span class="bb-detail-value">${esc(safePhone)}</span></div>
       <div class="bb-detail-row"><span class="bb-detail-label">Email address</span><span class="bb-detail-value">${esc(u.email || '—')}</span></div>
       <div class="bb-detail-row"><span class="bb-detail-label">Customer reference</span><span class="bb-detail-value">${esc(String(customerId))}</span></div>
@@ -1517,7 +1555,7 @@ function showInsurancePlansModal() {
 function showBillPaymentModal(provider) {
   openModal(`
     <div style="text-align:center;">
-      <div class="modal-ico ok" style="margin:0 auto 18px; background:#E0F2FE; color:#0284C7;">
+      <div class="modal-ico ok" style="margin:0 auto 18px; background:#DCFCE7; color:#16A34A;">
         <i data-lucide="file-text" style="width:32px;height:32px;"></i>
       </div>
       <h3 style="font-size:20px; font-weight:800; margin-bottom:8px;">Pay ${provider} Bill</h3>
@@ -1590,7 +1628,7 @@ function viewAirtime(){
 function viewScan(){
   return `
     <div class="card" style="margin-top:20px; text-align:center; padding: 40px 20px;">
-      <div style="width:100px; height:100px; border-radius:20px; border:2px dashed var(--primary); margin:0 auto 20px; display:flex; justify-content:center; align-items:center; background:rgba(0,59,92,0.05);"><i data-lucide="scan" style="width:40px; height:40px; color:var(--primary);"></i></div>
+      <div style="width:100px; height:100px; border-radius:20px; border:2px dashed var(--primary); margin:0 auto 20px; display:flex; justify-content:center; align-items:center; background:rgba(26,155,60,0.05);"><i data-lucide="scan" style="width:40px; height:40px; color:var(--primary);"></i></div>
       <h3 style="font-size:18px; font-weight:800; margin-bottom:8px;">Scan to Pay</h3>
       <p style="font-size:13px; color:var(--muted); line-height:1.5; margin-bottom:24px;">Point your camera at a Biashara QR code.</p>
       <button class="btn btn-primary btn-block" onclick="toast('Camera opening...', 'info')">Open Camera</button>
@@ -1645,8 +1683,8 @@ function viewDeposit(){
     {id:'ecobank', name:'Ecobank', domain:'ecobank.com', initials:'ECO'},
     {id:'absa', name:'Absa Bank', domain:'absabank.co.ke', initials:'ABSA'},
     {id:'sasapay', name:'SasaPay', domain:'sasapay.co.ke', initials:'SASA'},
-    {id:'postapay', name:'PostaPay', domain:'postbank.co.ke', initials:'POSTA'},
-    {id:'konnect', name:'Konnect Wallet', domain:'wallet.sasakonnect.net', initials:'K'}
+    {id:'postapay', name:'PostaPay', domain:'postbank.co.ke', logo:'assets/postapay-logo.jpg', initials:'POSTA'},
+    {id:'konnect', name:'Konnect Wallet', domain:'wallet.sasakonnect.net', logo:'assets/konnect-wallet-logo.jpg', initials:'K'}
   ];
 
   function selectWithdrawalBank(id){
@@ -1674,12 +1712,35 @@ function viewDeposit(){
     openWhatsApp(message);
   }
 
+  async function recheckWithdrawBalance(){
+    try{
+      const r = await api('/api/me');
+      if(r && r.user) ME = r.user;
+    }catch(e){}
+    if(num((current()||{}).balance) > 0) renderView();
+    else toast('No funds have been received in your wallet yet.','info',3500);
+  }
+
   function viewWithdraw(){
     const u = current() || {};
+    if(num(u.balance) <= 0){
+      return `
+        <div class="card" style="margin-top:20px;text-align:center;padding:30px 20px;">
+          <div style="display:flex;justify-content:center;margin-bottom:16px;"><div style="width:68px;height:68px;border-radius:50%;background:#DCFCE7;display:grid;place-items:center;"><i data-lucide="wallet" style="width:32px;height:32px;color:#16A34A;"></i></div></div>
+          <h3 style="font-size:20px;font-weight:800;margin-bottom:8px;">Your wallet balance is ${money(0)}</h3>
+          <p style="font-size:14px;color:var(--muted);line-height:1.65;margin:0;">Withdrawal options are not available yet. You will see your bank and wallet withdrawal options here once money has been sent to your account.</p>
+          <div style="margin:18px 0 4px;padding:12px 14px;border-radius:12px;background:var(--surface-2);font-size:12.5px;line-height:1.6;color:var(--muted);text-align:left;">We will notify you in your Inbox as soon as funds arrive in your wallet.</div>
+          <button class="btn btn-primary btn-block" style="margin-top:18px;" onclick="recheckWithdrawBalance()">Check my balance again</button>
+          <div style="display:flex;gap:10px;margin-top:10px;">
+            <button class="btn btn-ghost" style="flex:1;" data-nav="dashboard">Back to Home</button>
+            <button class="btn btn-ghost" style="flex:1;" data-nav="inbox">Open Inbox</button>
+          </div>
+        </div>`;
+    }
     const bankCards = WITHDRAWAL_BANKS.map(bank => `
       <button type="button" class="withdraw-bank-option" data-bank="${bank.id}" aria-pressed="false" onclick="selectWithdrawalBank('${bank.id}')">
         <span class="withdraw-bank-logo-wrap">
-          ${bank.domain ? `<img class="withdraw-bank-logo" src="https://www.google.com/s2/favicons?domain=${bank.domain}&sz=128" alt="${bank.name} logo" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">` : ''}
+          ${bank.domain ? `<img class="withdraw-bank-logo" src="${bank.logo || ('https://www.google.com/s2/favicons?domain=' + bank.domain + '&sz=128')}" alt="${bank.name} logo" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">` : ''}
           <span class="withdraw-bank-fallback" ${bank.domain ? 'style="display:none"' : ''}>${bank.initials}</span>
         </span>
         <span class="withdraw-bank-name">${bank.name}</span>
@@ -1688,7 +1749,7 @@ function viewDeposit(){
 
     return `
       <style>
-        .withdraw-cinematic{position:relative;overflow:hidden;border-radius:22px;padding:22px 18px;background:radial-gradient(circle at 15% 10%,rgba(56,189,248,.22),transparent 38%),linear-gradient(135deg,#071a35,#102e54 55%,#071a35);color:#fff;margin-top:18px;box-shadow:0 16px 38px rgba(2,18,44,.22)}
+        .withdraw-cinematic{position:relative;overflow:hidden;border-radius:22px;padding:22px 18px;background:radial-gradient(circle at 15% 10%,rgba(56,189,248,.22),transparent 38%),linear-gradient(135deg,#0F5F2A,#166E32 55%,#0F5F2A);color:#fff;margin-top:18px;box-shadow:0 16px 38px rgba(2,18,44,.22)}
         .withdraw-cinematic:before,.withdraw-cinematic:after{content:"";position:absolute;border:1px solid rgba(125,211,252,.18);border-radius:50%;width:230px;height:230px;right:-100px;top:-120px;animation:withdrawOrbit 11s linear infinite}
         .withdraw-cinematic:after{width:300px;height:300px;right:-140px;top:-155px;animation-duration:17s}
         .withdraw-kicker{font-size:10px;letter-spacing:2.5px;font-weight:900;color:#7dd3fc;text-transform:uppercase}
@@ -1697,10 +1758,10 @@ function viewDeposit(){
         .withdraw-bank-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:17px}
         .withdraw-bank-option{min-width:0;position:relative;display:flex;align-items:center;gap:10px;text-align:left;padding:12px 10px;border:1px solid var(--border,#e5e7eb);border-radius:16px;background:var(--card,#fff);color:var(--text,#111827);box-shadow:0 5px 16px rgba(15,23,42,.045);cursor:pointer;transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;animation:withdrawRise .55s both}
         .withdraw-bank-option:nth-child(2){animation-delay:.05s}.withdraw-bank-option:nth-child(3){animation-delay:.1s}.withdraw-bank-option:nth-child(4){animation-delay:.15s}.withdraw-bank-option:nth-child(5){animation-delay:.2s}.withdraw-bank-option:nth-child(6){animation-delay:.25s}.withdraw-bank-option:nth-child(7){animation-delay:.3s}.withdraw-bank-option:nth-child(8){animation-delay:.35s}
-        .withdraw-bank-option:active{transform:scale(.97)}.withdraw-bank-option.selected{border:2px solid #0284c7;background:linear-gradient(135deg,rgba(14,165,233,.09),var(--card,#fff));box-shadow:0 8px 22px rgba(2,132,199,.14)}
+        .withdraw-bank-option:active{transform:scale(.97)}.withdraw-bank-option.selected{border:2px solid #16A34A;background:linear-gradient(135deg,rgba(14,165,233,.09),var(--card,#fff));box-shadow:0 8px 22px rgba(2,132,199,.14)}
         .withdraw-bank-logo-wrap{width:43px;height:43px;flex:0 0 43px;border-radius:13px;background:#f1f5f9;display:grid;place-items:center;overflow:hidden;padding:5px}
-        .withdraw-bank-logo{width:100%;height:100%;object-fit:contain}.withdraw-bank-fallback{width:100%;height:100%;place-items:center;border-radius:9px;background:#e0f2fe;color:#075985;font-size:10px;font-weight:900;letter-spacing:-.3px}
-        .withdraw-bank-name{font-size:12px;font-weight:850;line-height:1.3;flex:1}.withdraw-bank-check{display:none;color:#0284c7}.withdraw-bank-option.selected .withdraw-bank-check{display:block}
+        .withdraw-bank-logo{width:100%;height:100%;object-fit:contain}.withdraw-bank-fallback{width:100%;height:100%;place-items:center;border-radius:9px;background:#DCFCE7;color:#075985;font-size:10px;font-weight:900;letter-spacing:-.3px}
+        .withdraw-bank-name{font-size:12px;font-weight:850;line-height:1.3;flex:1}.withdraw-bank-check{display:none;color:#16A34A}.withdraw-bank-option.selected .withdraw-bank-check{display:block}
         .withdraw-support-panel{margin-top:17px;padding:15px;border:1px solid var(--border,#e5e7eb);border-radius:17px;background:var(--card,#fff)}
         .withdraw-selected{font-size:12px;color:var(--muted,#64748b);min-height:19px;margin-bottom:11px}.withdraw-selected-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#0ea5e9;margin-right:6px}
         .withdraw-support-btn{width:100%;border:0;border-radius:13px;padding:14px 16px;background:#94a3b8;color:#fff;font-size:14px;font-weight:900;cursor:not-allowed;transition:all .2s ease}.withdraw-support-btn.ready{background:linear-gradient(100deg,#16a34a,#059669);cursor:pointer;box-shadow:0 8px 20px rgba(5,150,105,.2)}
@@ -1893,7 +1954,7 @@ document.addEventListener('click', e=>{
       openModal(`
         <div style="text-align:center;padding:10px 0;">
           <div style="width: 76px; height: 76px; border-radius: 50%; background: #F0F9FF; display: flex; justify-content: center; align-items: center; margin: 0 auto 20px; border: 2px solid #BAE6FD; box-shadow: 0 4px 12px rgba(2,132,199,0.1);">
-            <i data-lucide="shield-check" style="width: 38px; height: 38px; color: #0284C7;"></i>
+            <i data-lucide="shield-check" style="width: 38px; height: 38px; color: #16A34A;"></i>
           </div>
           <h3 style="font-size: 22px; font-weight: 800; color: var(--text); margin-bottom: 8px;">Unlock Premium Access</h3>
           <p style="font-size: 14px; color: var(--muted); line-height: 1.6; margin-bottom: 24px;">
@@ -1914,7 +1975,7 @@ document.addEventListener('click', e=>{
               <span style="font-size: 13.5px; color: var(--text); font-weight: 500;">Secure, verified account</span>
             </div>
           </div>
-          <button class="btn btn-primary btn-block" style="padding: 16px; font-size: 15px; border-radius: 14px; box-shadow: 0 8px 20px rgba(0,59,92,0.2);" onclick="closeModal(); navigate('verify');">Verify Identity Now</button>
+          <button class="btn btn-primary btn-block" style="padding: 16px; font-size: 15px; border-radius: 14px; box-shadow: 0 8px 20px rgba(26,155,60,0.2);" onclick="closeModal(); navigate('verify');">Verify Identity Now</button>
           <div style="margin-top:14px;text-align:left;">${kycWhatsAppBox()}</div>
           <button class="btn btn-ghost btn-block" style="margin-top: 4px; padding: 14px; border-radius: 14px;" onclick="closeModal()">Maybe Later</button>
         </div>
@@ -1924,8 +1985,8 @@ document.addEventListener('click', e=>{
       openModal(`
         <div style="text-align:center;padding:10px 0;">
           <div style="display:flex;justify-content:center;margin-bottom:16px;">
-            <div style="width:64px; height:64px; border-radius:50%; background:#E0F2FE; display:flex; justify-content:center; align-items:center;">
-              <i data-lucide="zap" style="width:32px;height:32px;color:#0284C7;"></i>
+            <div style="width:64px; height:64px; border-radius:50%; background:#DCFCE7; display:flex; justify-content:center; align-items:center;">
+              <i data-lucide="zap" style="width:32px;height:32px;color:#16A34A;"></i>
             </div>
           </div>
           <h3 style="font-size:20px;font-weight:800;margin-bottom:8px;color:var(--text);">Premium Feature Locked</h3>
@@ -1973,8 +2034,8 @@ async function showPaybillModal(amount) {
 
     openModal(`
       <div style="text-align:center;">
-        <div style="width: 72px; height: 72px; border-radius: 50%; background: #E0F2FE; display: flex; justify-content: center; align-items: center; margin: 0 auto 20px; border: 2px solid #BAE6FD; box-shadow: 0 4px 12px rgba(2,132,199,0.1);">
-          <i data-lucide="smartphone" style="width: 36px; height: 36px; color: #0284C7;"></i>
+        <div style="width: 72px; height: 72px; border-radius: 50%; background: #DCFCE7; display: flex; justify-content: center; align-items: center; margin: 0 auto 20px; border: 2px solid #BAE6FD; box-shadow: 0 4px 12px rgba(2,132,199,0.1);">
+          <i data-lucide="smartphone" style="width: 36px; height: 36px; color: #16A34A;"></i>
         </div>
         <h3 style="font-size: 22px; font-weight: 800; color: var(--text); margin-bottom: 8px;">Payment Instructions</h3>
         <p style="font-size: 14px; color: var(--muted); line-height: 1.5; margin-bottom: 24px;">
@@ -2003,7 +2064,7 @@ async function showPaybillModal(amount) {
           <div style="margin-bottom:6px; display:flex; gap:8px;"><b>3.</b> Enter the details above</div>
           <div style="display:flex; gap:8px;"><b>4.</b> Enter M-Pesa PIN and confirm</div>
         </div>
-        <button class="btn btn-primary btn-block" style="padding: 16px; font-size: 15px; border-radius: 14px; box-shadow: 0 8px 20px rgba(0,59,92,0.2);" onclick="closeModal()">I Have Paid</button>
+        <button class="btn btn-primary btn-block" style="padding: 16px; font-size: 15px; border-radius: 14px; box-shadow: 0 8px 20px rgba(26,155,60,0.2);" onclick="closeModal()">I Have Paid</button>
         <button class="btn btn-ghost btn-block" style="margin-top: 12px; padding: 14px; border-radius: 14px;" onclick="closeModal()">Cancel</button>
       </div>
     `);
@@ -2107,7 +2168,7 @@ function viewActivationWallet() {
   }
   return `
     <div style="max-width:620px;margin:0 auto;padding:18px 16px 34px;">
-      <div style="background:linear-gradient(135deg,#0B3A5B 0%,#124E78 65%,#167A63 100%);border-radius:22px;padding:24px 20px;color:#fff;box-shadow:0 12px 28px rgba(0,59,92,.16);">
+      <div style="background:linear-gradient(135deg,#1A9B3C 0%,#2EB44A 65%,#167A63 100%);border-radius:22px;padding:24px 20px;color:#fff;box-shadow:0 12px 28px rgba(26,155,60,.16);">
         <div style="width:54px;height:54px;border-radius:16px;background:rgba(255,255,255,.15);display:grid;place-items:center;margin-bottom:16px;"><i data-lucide="wallet" style="width:28px;height:28px;"></i></div>
         <div style="font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.8;">Wallet activation</div>
         <h3 style="font-size:25px;line-height:1.2;font-weight:800;margin:7px 0 9px;">Unlock your Biashara Wallet</h3>
@@ -2115,7 +2176,7 @@ function viewActivationWallet() {
         <div style="display:flex;align-items:end;gap:8px;margin-top:20px;"><span style="font-size:13px;opacity:.8;">Activation deposit</span><strong style="font-size:30px;line-height:1;">KES ${feeStr()}</strong></div>
       </div>
       <div class="card" style="margin-top:16px;padding:20px;border:1px solid var(--border);">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:15px;"><div style="width:38px;height:38px;border-radius:12px;background:#E0F2FE;color:#0369A1;display:grid;place-items:center;"><i data-lucide="smartphone" style="width:20px;height:20px;"></i></div><div><h3 style="font-size:16px;font-weight:800;">Pay using M-Pesa</h3><p style="font-size:12px;color:var(--muted);">Use the payment details below</p></div></div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:15px;"><div style="width:38px;height:38px;border-radius:12px;background:#DCFCE7;color:#15803D;display:grid;place-items:center;"><i data-lucide="smartphone" style="width:20px;height:20px;"></i></div><div><h3 style="font-size:16px;font-weight:800;">Pay using M-Pesa</h3><p style="font-size:12px;color:var(--muted);">Use the payment details below</p></div></div>
         <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:16px;">${paymentDetails}</div>
         <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 2px 0;margin-top:14px;border-top:1px solid var(--border);font-size:13px;"><span style="color:var(--muted);">Amount to pay</span><strong style="font-size:17px;color:var(--primary);">KES ${feeStr()}</strong></div>
       </div>
@@ -2298,7 +2359,7 @@ function viewReceipt(){
       <div style="padding: 0; overflow: hidden; border-radius: 20px; background: #fff; border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0,0,0,0.08);">
         
         <!-- Receipt Header -->
-        <div style="background: #0B3A5B; padding: 24px; text-align: center; color: white;">
+        <div style="background: #1A9B3C; padding: 24px; text-align: center; color: white;">
           <div style="font-size: 20px; font-weight: 800; letter-spacing: 1px;">BIASHARA BOOST</div>
           <div style="font-size: 13px; opacity: 0.8; margin-top: 4px;">Official Transaction Receipt</div>
         </div>
@@ -2528,7 +2589,7 @@ function kycShowUploadBox(on) {
   let b = document.getElementById('kycUploadBox');
   if (!b) {
     b = document.createElement('div'); b.id = 'kycUploadBox';
-    b.innerHTML = '<div class="in"><div style="font-size:17px;font-weight:800;color:#0B3A5B;">Uploading your documents</div><div style="font-size:12.5px;color:#5B6B7A;margin:6px 0 14px;">Keep this screen open until it finishes.</div><div class="kyc-prog" style="height:12px;margin:0"><i id="kycUpBar"></i></div><div id="kycUpPct" style="font-weight:800;font-size:22px;margin-top:12px;color:#0B3A5B;">0%</div></div>';
+    b.innerHTML = '<div class="in"><div style="font-size:17px;font-weight:800;color:#1A9B3C;">Uploading your documents</div><div style="font-size:12.5px;color:#5B6B7A;margin:6px 0 14px;">Keep this screen open until it finishes.</div><div class="kyc-prog" style="height:12px;margin:0"><i id="kycUpBar"></i></div><div id="kycUpPct" style="font-weight:800;font-size:22px;margin-top:12px;color:#1A9B3C;">0%</div></div>';
     document.body.appendChild(b);
   }
   b.style.display = on ? 'flex' : 'none';
@@ -2982,10 +3043,10 @@ function capturePhoto(auto) {
           const incoming=notificationIsIncomingMoney(n), hasReceipt=incoming&&!!notificationTransactionId(n);
           const icon=incoming?'wallet':(String(n.title||'').toLowerCase().includes('kyc')?'shield-check':String(n.title||'').toLowerCase().includes('loan')?'banknote':'bell');
           return `<div style="display:flex;gap:11px;padding:14px;margin-bottom:10px;border:1px solid var(--border);border-radius:15px;background:var(--surface);${n.read?'opacity:.78;':'box-shadow:0 3px 12px rgba(0,0,0,.04);'}">
-            <div style="width:42px;height:42px;border-radius:14px;background:${incoming?'#DCFCE7':(n.read?'var(--surface-2)':'#E0F2FE')};color:${incoming?'#15803D':'var(--primary)'};display:grid;place-items:center;flex-shrink:0;"><i data-lucide="${icon}" style="width:20px;height:20px;"></i></div>
+            <div style="width:42px;height:42px;border-radius:14px;background:${incoming?'#DCFCE7':(n.read?'var(--surface-2)':'#DCFCE7')};color:${incoming?'#15803D':'var(--primary)'};display:grid;place-items:center;flex-shrink:0;"><i data-lucide="${icon}" style="width:20px;height:20px;"></i></div>
             <div style="flex:1;min-width:0;"><div style="display:flex;justify-content:space-between;gap:8px;"><b style="font-size:13.5px;">${esc(n.title||'Account update')}</b><small style="color:var(--dim);white-space:nowrap;">${relTime(n.created_at)}</small></div><div style="font-size:12.5px;color:var(--muted);line-height:1.5;margin-top:5px;">${esc(n.message||'')}</div>
             <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:12px;font-weight:700;">${hasReceipt?`<button style="border:0;background:none;color:var(--primary);padding:0;" onclick="openNotificationReceipt('${esc(n.id)}')">View receipt</button>`:''}${!n.read?`<button style="border:0;background:none;color:var(--primary);padding:0;" onclick="markNotificationRead('${esc(n.id)}')">Mark as read</button>`:`<span style="color:var(--muted);">Read</span>`}<button style="border:0;background:none;color:#dc2626;padding:0;" onclick="deleteNotification('${esc(n.id)}')">Delete</button></div></div>
-            ${!n.read?'<span style="width:7px;height:7px;border-radius:50%;background:#0284C7;flex-shrink:0;margin-top:5px;"></span>':''}
+            ${!n.read?'<span style="width:7px;height:7px;border-radius:50%;background:#16A34A;flex-shrink:0;margin-top:5px;"></span>':''}
           </div>`;
         }).join('')}
       </div>`;
@@ -3001,6 +3062,146 @@ function capturePhoto(auto) {
     try { await api('/api/notifications/clear', { method: 'DELETE' }); CACHE.notifications=[]; CACHE.unreadNotifications=0; renderView(); }
     catch(e){toast('Failed to clear notifications: '+e.message,'err');}
   }
+  /* ================= MENU DRAWER (the 3 lines) + ACCOUNT NUMBER ================= */
+  function copyAccountNumber(){
+    const n = (current()||{}).account_number; if(!n) return;
+    try{ navigator.clipboard.writeText(String(n)).then(()=>toast('Account number copied','ok',2500)).catch(()=>toast('Account number: '+n,'info',3500)); }
+    catch(e){ toast('Account number: '+n,'info',3500); }
+  }
+  function renderDrawer(){
+    const u = current() || {};
+    const unread = CACHE.unreadNotifications || 0;
+    const items = [
+      {id:'dashboard', label:'Dashboard', icon:'home'},
+      {id:'wallet', label:'My Wallet', icon:'wallet'},
+      {id:'loans', label:'Loans', icon:'banknote'},
+      {id:'inbox', label:'Inbox', icon:'mail', badge:unread},
+      {id:'help', label:'Help', icon:'life-buoy'},
+      {id:'settings', label:'Profile', icon:'user-round'}
+    ];
+    document.getElementById('appDrawer').innerHTML = `
+      <div class="dr-head">
+        <img src="${BRAND_LOGO}" alt="">
+        <div style="min-width:0;"><div class="dr-name">${esc(u.name || 'My account')}</div><div class="dr-acc">Acc- ${esc(u.account_number || '—')}</div></div>
+        <button class="dr-close" type="button" aria-label="Close menu" onclick="closeDrawer()"><svg width="22" height="22" viewBox="0 0 22 22" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M3 3l16 16M19 3L3 19"/></svg></button>
+      </div>
+      <div style="padding-top:14px;">
+        ${items.map(it => `<button class="dr-item ${view===it.id?'active':''}" type="button" data-nav="${it.id}" onclick="closeDrawer()"><span class="dr-ico"><i data-lucide="${it.icon}"></i></span>${esc(it.label)}${it.badge>0?`<span class="dr-badge">${it.badge>9?'9+':it.badge}</span>`:''}</button>`).join('')}
+        <button class="dr-item" type="button" data-action="logout" onclick="closeDrawer()"><span class="dr-ico"><i data-lucide="log-out"></i></span>Sign Out</button>
+      </div>
+      <div class="dr-foot"><img src="${BRAND_LOGO}" alt=""><div><div style="font-size:16px;font-weight:800;">Biashara Loans</div><div style="font-size:12px;opacity:.9;">Wallet &amp; business loans</div></div></div>`;
+    lucide.createIcons();
+  }
+  function openDrawer(){ renderDrawer(); document.getElementById('drawerOverlay').classList.add('on'); document.getElementById('appDrawer').classList.add('on'); }
+  function closeDrawer(){ const o=document.getElementById('drawerOverlay'), d=document.getElementById('appDrawer'); if(o) o.classList.remove('on'); if(d) d.classList.remove('on'); }
+  document.addEventListener('keydown', e => { if(e.key === 'Escape') closeDrawer(); });
+
+  /* ================= INBOX (Messages) ================= */
+  let inboxFilter = 'all', inboxQuery = '';
+  function inboxCategory(n){
+    const type = String(n.type || '').toLowerCase();
+    const text = (String(n.title||'') + ' ' + String(n.message||'')).toLowerCase();
+    if (notificationIsIncomingMoney(n) || /withdraw|deposit|transfer|bonus|payment|money|wallet|refund/.test(type) || /withdrawal|deposit|referral bonus|money received|transfer|refund/.test(text)) return 'transactions';
+    return 'updates';
+  }
+  function inboxSender(n){ return inboxCategory(n) === 'transactions' ? 'Biashara Wallet' : 'Biashara Loans'; }
+  function inboxIcon(n){
+    const t = (String(n.title||'') + ' ' + String(n.message||'')).toLowerCase();
+    if (inboxCategory(n) === 'transactions') return notificationIsIncomingMoney(n) ? 'wallet' : 'arrow-up-right';
+    if (t.includes('kyc') || t.includes('identity') || t.includes('pin')) return 'shield-check';
+    if (t.includes('loan')) return 'banknote';
+    return 'bell';
+  }
+  function inboxCleanTitle(s){ return String(s||'').replace(/^[^\p{L}\p{N}]+/u,'').trim(); }
+  function inboxFiltered(){
+    const q = inboxQuery.trim().toLowerCase();
+    return (CACHE.notifications || []).slice()
+      .sort((a,b)=> new Date(b.created_at) - new Date(a.created_at))
+      .filter(n => inboxFilter === 'all' || inboxCategory(n) === inboxFilter)
+      .filter(n => !q || (inboxSender(n) + ' ' + (n.title||'') + ' ' + (n.message||'')).toLowerCase().includes(q));
+  }
+  function inboxTime(t){
+    const d = new Date(t); if (isNaN(d)) return '';
+    const now = new Date();
+    if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit'});
+    const y = new Date(now); y.setDate(now.getDate()-1);
+    if (d.toDateString() === y.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString('en-KE',{day:'numeric',month:'short'});
+  }
+  function inboxListHtml(){
+    if (inboxFilter === 'chats') {
+      return `<div class="card" style="text-align:center;padding:30px 20px;margin-top:6px;">
+        <div style="display:flex;justify-content:center;margin-bottom:12px;"><div style="width:56px;height:56px;border-radius:50%;background:#DCFCE7;display:grid;place-items:center;"><i data-lucide="message-circle" style="width:26px;height:26px;color:#16a34a;"></i></div></div>
+        <div style="font-weight:800;font-size:15px;">Chat with Biashara Loans support</div>
+        <div style="font-size:13px;color:var(--muted);margin:6px 0 16px;line-height:1.55;">Our support team replies on WhatsApp. Never share your PIN or one-time codes.</div>
+        <button class="btn btn-primary" onclick="openSupportChat()">Open WhatsApp chat</button></div>`;
+    }
+    const list = inboxFiltered();
+    if (!list.length) {
+      return `<div style="text-align:center;padding:50px 20px;color:var(--muted);"><i data-lucide="inbox" style="width:30px;height:30px;"></i><div style="font-weight:800;margin-top:10px;color:var(--text);">${(CACHE.notifications||[]).length ? 'No messages found' : 'No messages yet'}</div><div style="font-size:13px;margin-top:5px;">Payments, transactions and account updates will appear here.</div></div>`;
+    }
+    return list.map(n => {
+      const unread = !n.read;
+      const title = inboxCleanTitle(n.title);
+      const preview = inboxCategory(n) === 'transactions' ? (n.message || title) : ((title ? title + (/[.!?:]$/.test(title) ? ' ' : ': ') : '') + (n.message || ''));
+      return `<div onclick="openInboxMessage('${esc(n.id)}')" style="display:flex;gap:14px;align-items:center;padding:14px 16px;margin-bottom:10px;background:var(--surface);border-radius:18px;box-shadow:0 2px 10px rgba(15,23,42,.05);cursor:pointer;">
+        <div style="width:50px;height:50px;border-radius:50%;background:#22A845;color:#fff;display:grid;place-items:center;flex-shrink:0;"><i data-lucide="${inboxIcon(n)}" style="width:24px;height:24px;"></i></div>
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;"><b style="font-size:16px;font-weight:${unread?800:700};">${inboxSender(n)}</b><small style="color:var(--dim);font-size:12.5px;white-space:nowrap;">${esc(inboxTime(n.created_at))}</small></div>
+          <div style="font-size:14px;line-height:1.45;color:${unread?'var(--text)':'var(--muted)'};font-weight:${unread?500:400};margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(preview)}</div>
+        </div>
+        ${unread ? '<span style="width:9px;height:9px;border-radius:50%;background:#22A845;flex-shrink:0;"></span>' : '<i data-lucide="chevron-right" style="width:16px;height:16px;color:var(--dim);flex-shrink:0;"></i>'}
+      </div>`;
+    }).join('');
+  }
+  function renderInboxList(){
+    const box = document.getElementById('inboxList'); if (!box) return;
+    box.innerHTML = inboxListHtml();
+    lucide.createIcons();
+  }
+  function viewInbox(){
+    const unread = (CACHE.notifications||[]).filter(n => !n.read).length;
+    const tabs = [['all','All'],['transactions','Transactions'],['updates','Updates'],['chats','Chats']];
+    return `
+      <div style="padding:22px 20px 90px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;">
+          <div><h2 style="font-size:30px;font-weight:900;margin:0;letter-spacing:-.5px;">Messages</h2>
+          <p style="font-size:14px;color:var(--muted);margin:3px 0 0;">Your payments, transactions and Biashara Loans account updates</p></div>
+          ${unread ? `<button class="btn btn-ghost" style="padding:7px 10px;font-size:11px;white-space:nowrap;" onclick="inboxMarkAllRead()">Mark all read</button>` : ''}
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin:18px 0 14px;padding:0 16px;height:50px;background:var(--surface);border:1px solid var(--border);border-radius:25px;">
+          <i data-lucide="search" style="width:20px;height:20px;color:#22A845;flex-shrink:0;"></i>
+          <input id="inboxSearch" type="search" placeholder="Search messages..." value="${esc(inboxQuery)}" oninput="inboxQuery=this.value;renderInboxList()" style="border:0;outline:0;background:transparent;flex:1;min-width:0;font-size:15px;color:var(--text);">
+        </div>
+        <div style="display:flex;gap:9px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;scrollbar-width:none;">
+          ${tabs.map(([k,l]) => `<button onclick="setInboxFilter('${k}')" style="flex-shrink:0;border:1px solid ${inboxFilter===k?'#22A845':'var(--border)'};background:${inboxFilter===k?'#22A845':'var(--surface)'};color:${inboxFilter===k?'#fff':'var(--muted)'};padding:10px 20px;border-radius:22px;font-size:15px;font-weight:700;">${l}</button>`).join('')}
+        </div>
+        <div id="inboxList">${inboxListHtml()}</div>
+      </div>`;
+  }
+  function setInboxFilter(k){ inboxFilter = k; renderView(); }
+  async function inboxMarkAllRead(){ await markAllNotificationsRead(); }
+  function openInboxMessage(id){
+    const n = (CACHE.notifications||[]).find(x => String(x.id) === String(id));
+    if (!n) return;
+    const hasReceipt = notificationIsIncomingMoney(n) && !!notificationTransactionId(n);
+    const when = new Date(n.created_at);
+    openModal(`
+      <div style="text-align:left;">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+          <div style="width:46px;height:46px;border-radius:50%;background:#22A845;color:#fff;display:grid;place-items:center;"><i data-lucide="${inboxIcon(n)}" style="width:22px;height:22px;"></i></div>
+          <div><div style="font-weight:800;font-size:16px;">${inboxSender(n)}</div><div style="font-size:12px;color:var(--dim);">${isNaN(when)?'':esc(when.toLocaleString('en-KE',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}))}</div></div>
+        </div>
+        <div style="font-weight:800;font-size:15px;margin-bottom:6px;">${esc(inboxCleanTitle(n.title) || 'Account update')}</div>
+        <div style="font-size:14px;line-height:1.65;color:var(--muted);white-space:pre-wrap;">${esc(n.message || '')}</div>
+        <div style="display:flex;gap:10px;margin-top:20px;">
+          <button class="btn btn-ghost" style="flex:1;color:#dc2626;" onclick="closeModal();deleteNotification('${esc(n.id)}')">Delete</button>
+          ${hasReceipt ? `<button class="btn btn-primary" style="flex:1;" onclick="closeModal();openNotificationReceipt('${esc(n.id)}')">View receipt</button>` : `<button class="btn btn-primary" style="flex:1;" onclick="closeModal()">Close</button>`}
+        </div>
+      </div>`);
+    if (!n.read) markNotificationRead(n.id);
+  }
+
   function viewLoanServices() {
   return `
     <div style="padding: 0 10px 80px 10px;">
@@ -3015,7 +3216,7 @@ function capturePhoto(auto) {
       </div>
 
       <div class="bb-loans-body" style="padding: 10px 0;">
-        <div style="background:linear-gradient(135deg,#0B3A5B,#124E78);color:#fff;border-radius:18px;padding:20px;margin:0 0 18px;box-shadow:0 10px 26px rgba(0,59,92,.18);">
+        <div style="background:linear-gradient(135deg,#1A9B3C,#2EB44A);color:#fff;border-radius:18px;padding:20px;margin:0 0 18px;box-shadow:0 10px 26px rgba(26,155,60,.18);">
           <div style="font-size:11px;font-weight:800;letter-spacing:1.3px;opacity:.82;">BIASHARA BOOST • BUSINESS FINANCE</div>
           <h2 style="font-size:22px;line-height:1.25;margin:9px 0 7px;color:#fff;">Grow your business with the right support</h2>
           <p style="font-size:13px;line-height:1.6;margin:0;opacity:.9;">Explore an estimated repayment, then submit your business details for review. Approval and final terms are subject to eligibility checks.</p>
@@ -3034,8 +3235,8 @@ function capturePhoto(auto) {
           </div>
           <div style="background:linear-gradient(135deg,#EFF6FF,#F8FAFC);border:1px solid #D7E5F2;padding:17px;border-radius:14px;margin-top:16px;">
             <div style="font-size:11px;color:#526579;font-weight:800;letter-spacing:.6px;margin-bottom:12px;">YOUR ESTIMATED REPAYMENT</div>
-            <div style="display:flex;justify-content:space-between;gap:12px;font-size:13px;margin-bottom:10px;font-weight:600;color:#334155;"><span>Estimated monthly payment</span><b id="bbMonthly" style="color:#0B3A5B;">KES 0</b></div>
-            <div style="display:flex;justify-content:space-between;gap:12px;font-size:14px;font-weight:800;color:#0B3A5B;border-top:1px solid #D7E5F2;padding-top:12px;"><span>Estimated total repayment</span><span id="bbTotal">KES 0</span></div>
+            <div style="display:flex;justify-content:space-between;gap:12px;font-size:13px;margin-bottom:10px;font-weight:600;color:#334155;"><span>Estimated monthly payment</span><b id="bbMonthly" style="color:#1A9B3C;">KES 0</b></div>
+            <div style="display:flex;justify-content:space-between;gap:12px;font-size:14px;font-weight:800;color:#1A9B3C;border-top:1px solid #D7E5F2;padding-top:12px;"><span>Estimated total repayment</span><span id="bbTotal">KES 0</span></div>
             <p style="font-size:10.5px;line-height:1.5;color:#64748B;margin:12px 0 0;">Illustration only, based on an assumed 10% annual rate. This is not a quotation, offer or promise of approval. The actual interest rate, total cost of credit, all fees, taxes and repayment schedule must be disclosed in writing and accepted by you before any loan agreement is concluded.</p>
           </div>
           <button type="button" class="bb-btn" style="margin-top:16px;" onclick="document.querySelector('[data-bb-tab=apply]').click()">Continue to application</button>
@@ -3192,7 +3393,10 @@ async function refreshNotifications(announce){
         CACHE.txs=res[1].txs||CACHE.txs||[];
       }catch(e){}
     }
-    if(['dashboard','wallet','notifications','history'].includes(view)) renderView(); else updateBellBadge();
+    if(['dashboard','wallet','notifications','history','withdraw'].includes(view)) renderView();
+    else if(view==='inbox'){ renderNav(); var q=document.getElementById('inboxSearch'); if(q && document.activeElement===q) renderInboxList(); else renderView(); }
+    else updateBellBadge();
+    if(view!=='inbox') renderNav();
     if(announce && fresh.length) toast(fresh[0].title||'New notification','info',3500);
   }catch(e){}
 }
@@ -3300,7 +3504,7 @@ function syncChat(){
     if (document.getElementById('bpNotif')) return done();
     var b = document.createElement('div'); b.id = 'bpNotif';
     b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:9999;background:#fff;color:#0f172a;border-radius:16px;padding:16px;box-shadow:0 10px 32px rgba(0,0,0,.35);font-size:14px;';
-    b.innerHTML = '<div style="font-weight:800;font-size:16px;">🔔 Turn on notifications</div><div style="color:#475569;margin:6px 0 12px;line-height:1.45;">Get an instant alert with sound when your loan, KYC, deposit or withdrawal is approved.</div><div style="display:flex;gap:8px;"><button id="bpNotifGo" style="flex:1;padding:12px;border:0;border-radius:10px;background:#0B3A5B;color:#fff;font-weight:800;">Allow notifications</button><button id="bpNotifNo" style="padding:12px 14px;border:0;border-radius:10px;background:#e2e8f0;color:#334155;">Not now</button></div>';
+    b.innerHTML = '<div style="font-weight:800;font-size:16px;">🔔 Turn on notifications</div><div style="color:#475569;margin:6px 0 12px;line-height:1.45;">Get an instant alert with sound when your loan, KYC, deposit or withdrawal is approved.</div><div style="display:flex;gap:8px;"><button id="bpNotifGo" style="flex:1;padding:12px;border:0;border-radius:10px;background:#1A9B3C;color:#fff;font-weight:800;">Allow notifications</button><button id="bpNotifNo" style="padding:12px 14px;border:0;border-radius:10px;background:#e2e8f0;color:#334155;">Not now</button></div>';
     document.body.appendChild(b);
     var close = function(){ b.remove(); done(); };
     b.querySelector('#bpNotifGo').onclick = function(){ Notification.requestPermission().then(function(p){ if (p === 'granted') subscribe(); }).catch(function(){}).finally(close); };
@@ -3322,13 +3526,13 @@ function syncChat(){
     var b = document.createElement('div'); b.id = 'bpInstall';
     if (onAuth) {
       /* register / login screens: slim bar at the TOP so it never covers the form or the Continue button */
-      b.style.cssText = 'position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top,0px));z-index:9999;background:#fff;color:#0F1F2E;border:1px solid #E3EAF0;border-radius:14px;padding:10px 10px 10px 14px;box-shadow:0 6px 20px rgba(11,58,91,.16);font-size:13.5px;display:flex;align-items:center;gap:10px;';
-      b.innerHTML = '<div style="flex:1;min-width:0;line-height:1.3;"><div style="font-weight:800;">📲 Install Biashara Loans</div><div style="color:#5B6B7A;font-size:12px;">' + (deferred ? 'Get instant alerts when your loan is approved.' : 'Tap <b>Share</b> then <b>Add to Home Screen</b>.') + '</div></div>' + (deferred ? '<button id="bpGo" style="padding:10px 14px;border:0;border-radius:10px;background:#22c55e;color:#04230f;font-weight:800;">Install</button>' : '') + '<button id="bpNo" aria-label="Close" style="width:34px;height:34px;border:0;border-radius:10px;background:#E6F1FA;color:#0B3A5B;font-size:16px;">✕</button>';
+      b.style.cssText = 'position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top,0px));z-index:9999;background:#fff;color:#0F1F2E;border:1px solid #E3EAF0;border-radius:14px;padding:10px 10px 10px 14px;box-shadow:0 6px 20px rgba(26,155,60,.16);font-size:13.5px;display:flex;align-items:center;gap:10px;';
+      b.innerHTML = '<div style="flex:1;min-width:0;line-height:1.3;"><div style="font-weight:800;">📲 Install Biashara Loans</div><div style="color:#5B6B7A;font-size:12px;">' + (deferred ? 'Get instant alerts when your loan is approved.' : 'Tap <b>Share</b> then <b>Add to Home Screen</b>.') + '</div></div>' + (deferred ? '<button id="bpGo" style="padding:10px 14px;border:0;border-radius:10px;background:#22c55e;color:#04230f;font-weight:800;">Install</button>' : '') + '<button id="bpNo" aria-label="Close" style="width:34px;height:34px;border:0;border-radius:10px;background:#E6F1FA;color:#1A9B3C;font-size:16px;">✕</button>';
       document.body.classList.add('bp-top');
     } else {
-      b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9999;background:#fff;color:#0F1F2E;border:1px solid #E3EAF0;border-radius:16px;padding:14px;box-shadow:0 8px 28px rgba(11,58,91,.18);font-size:14px;';
+      b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9999;background:#fff;color:#0F1F2E;border:1px solid #E3EAF0;border-radius:16px;padding:14px;box-shadow:0 8px 28px rgba(26,155,60,.18);font-size:14px;';
       document.body.classList.add('bp-banner');
-      b.innerHTML = '<div style="font-weight:800;font-size:15px;">📲 Install Biashara Loans</div><div style="color:#5B6B7A;margin:4px 0 10px;line-height:1.45;">' + (deferred ? 'Get instant alerts with sound when your loan, KYC or payment is approved.' : 'Tap <b>Share</b> then <b>Add to Home Screen</b> to install the app and get alerts.') + '</div><div style="display:flex;gap:8px;"><button id="bpGo" style="flex:1;padding:11px;border:0;border-radius:10px;background:#22c55e;color:#04230f;font-weight:800;">' + (deferred ? 'Install app' : 'Got it') + '</button><button id="bpNo" style="padding:11px 14px;border:0;border-radius:10px;background:#E6F1FA;color:#0B3A5B;">Later</button></div>';
+      b.innerHTML = '<div style="font-weight:800;font-size:15px;">📲 Install Biashara Loans</div><div style="color:#5B6B7A;margin:4px 0 10px;line-height:1.45;">' + (deferred ? 'Get instant alerts with sound when your loan, KYC or payment is approved.' : 'Tap <b>Share</b> then <b>Add to Home Screen</b> to install the app and get alerts.') + '</div><div style="display:flex;gap:8px;"><button id="bpGo" style="flex:1;padding:11px;border:0;border-radius:10px;background:#22c55e;color:#04230f;font-weight:800;">' + (deferred ? 'Install app' : 'Got it') + '</button><button id="bpNo" style="padding:11px 14px;border:0;border-radius:10px;background:#E6F1FA;color:#1A9B3C;">Later</button></div>';
     }
     document.body.appendChild(b);
     var goBtn = b.querySelector('#bpGo');

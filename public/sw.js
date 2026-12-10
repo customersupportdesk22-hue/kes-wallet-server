@@ -2,7 +2,7 @@
 // broadcast every notification to ALL subscribers.
 
 // --- YOUR EXISTING PWA CACHE CODE ---
-const CACHE_NAME = 'biashara-v57'; // Bumped: compact dashboard header
+const CACHE_NAME = 'biashara-v60'; // Bumped: green theme + menu drawer + account numbers
 const URLS_TO_CACHE = [
   '/',
   '/index.html',
