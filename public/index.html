@@ -1646,7 +1646,7 @@ function viewDeposit(){
     {id:'absa', name:'Absa Bank', domain:'absabank.co.ke', initials:'ABSA'},
     {id:'sasapay', name:'SasaPay', domain:'sasapay.co.ke', initials:'SASA'},
     {id:'postapay', name:'PostaPay', domain:'postbank.co.ke', initials:'POSTA'},
-    {id:'konnect', name:'Konnect Wallet', domain:'', initials:'K'}
+    {id:'konnect', name:'Konnect Wallet', domain:'wallet.sasakonnect.net', initials:'K'}
   ];
 
   function selectWithdrawalBank(id){
@@ -1670,7 +1670,7 @@ function viewDeposit(){
     const u = current() || {};
     const customer = u.name || u.full_name || 'Customer';
     const phone = u.phone || 'Not provided';
-    const message = 'Hello Biashara Boost Loans Support, I need help with my withdrawal.\n\nSelected bank/wallet: ' + bank.name + '\nCustomer: ' + customer + '\nRegistered phone: ' + phone + '\n\nPlease guide me through the next steps.';
+    const message = 'Hello Biashara Boost Loans Support, I need help with my withdrawal.\n\nSelected bank/wallet: ' + bank.name + '\nCustomer: ' + customer + '\nRegistered phone: ' + phone + '\n\nPlease guide me through the account-opening/activation process if needed. I will have my National ID and KRA PIN details ready. Please do not ask me to share my bank PIN, password or OTP.';
     openWhatsApp(message);
   }
 
@@ -1711,9 +1711,16 @@ function viewDeposit(){
       <section class="withdraw-cinematic">
         <div class="withdraw-kicker">Secure withdrawal assistance</div>
         <div class="withdraw-heading">Choose where you want to receive your funds</div>
-        <div class="withdraw-subtitle">Select your bank or wallet below. Our support team will guide you through the next steps on WhatsApp.</div>
+        <div class="withdraw-subtitle">Choose the bank or wallet where you want your approved funds to be sent. This helps our support team guide you through the correct withdrawal process.</div>
       </section>
+      <div style="margin:14px 2px 4px;font-size:13px;font-weight:900;color:var(--text,#111827)">Select your preferred bank or wallet</div>
       <div class="withdraw-bank-grid">${bankCards}</div>
+      <div class="withdraw-support-panel" style="margin-top:14px">
+        <div style="font-size:13px;font-weight:900;margin-bottom:6px">Need help opening an account?</div>
+        <div style="font-size:12px;line-height:1.65;color:var(--muted,#64748b)">Don't have an account with any of our partner institutions? Our support team will assist you in opening an account with one of our available partner institutions and guide you through the activation process.</div>
+        <div style="font-size:12px;line-height:1.6;margin-top:10px;color:var(--text,#111827)"><b>Documents to have ready:</b> your National ID and KRA PIN details.</div>
+        <div style="font-size:11px;line-height:1.5;margin-top:7px;color:var(--muted,#64748b)">Your account-opening instructions will be explained privately. Never share your bank PIN, password or OTP with support.</div>
+      </div>
       <div class="withdraw-support-panel">
         <div id="withdrawSelectedBank" class="withdraw-selected">Select one bank or wallet to continue.</div>
         <button id="withdrawSupportButton" class="withdraw-support-btn" type="button" disabled onclick="continueWithdrawalOnWhatsApp()">Select a bank to continue</button>
