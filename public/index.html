@@ -132,12 +132,12 @@ html, body{-ms-overflow-style: none !important; scrollbar-width: none !important
 }
 /* Add a subtle glow effect to the card */
 .wallet-card::before {
-  content: ''; position: absolute; top: -50px; right: -50px;
+  content: ''; position: absolute; top: -50px; right: -50px; pointer-events: none;
   width: 150px; height: 150px; border-radius: 50%;
   background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
 }
 
-.wallet-label{ font-size:14px; font-weight:600; color:rgba(255,255,255,0.85); margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;}
+.wallet-label{ position:relative; z-index:2; font-size:14px; font-weight:600; color:rgba(255,255,255,0.85); margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;}
 .wallet-balance{ font-size:32px; font-weight:800; color:#ffffff; margin-bottom:6px; letter-spacing:-1px;}
 .wallet-desc{ font-size:12px; color:rgba(255,255,255,0.7); margin-bottom:20px;}
 
@@ -535,7 +535,29 @@ let authScreen = 'splash';
 let authError = '';
 let pinBuffer = '';
 let pinMode = 'login';
-let pinFirst = '';function renderAuth(){
+let pinFirst = '';
+let pendingSignup = null, codeInfo = null, resendTimer = null;
+function startResendTimer(){
+  clearInterval(resendTimer);
+  const tick = () => {
+    const b = document.getElementById('resendBtn');
+    if (!b) { clearInterval(resendTimer); return; }
+    const left = Math.max(0, Math.ceil(((codeInfo && codeInfo.resendAt) || 0) - Date.now()) / 1000);
+    const s = Math.ceil(left);
+    b.disabled = s > 0; b.style.opacity = s > 0 ? '.55' : '1';
+    b.textContent = s > 0 ? 'Resend in ' + s + 's' : 'Resend code';
+  };
+  tick(); resendTimer = setInterval(tick, 1000);
+}
+async function resendSignupCode(){
+  if (!pendingSignup) return;
+  try {
+    const r = await api('/api/register/send-code', { method:'POST', body:{ phone: pendingSignup.phone } });
+    codeInfo = { sent_to: r.sent_to, resendAt: Date.now() + (r.resend_after || 60) * 1000 };
+    authError = ''; toast('A new verification code has been sent.', 'ok', 3500); renderAuth();
+  } catch (err) { authError = err.message; renderAuth(); }
+}
+function renderAuth(){
   const card = $('#authCard');
   const authContainer = $('#auth');
   
@@ -628,6 +650,24 @@ let pinFirst = '';function renderAuth(){
     return;
   }
 
+  if (authScreen === 'verifycode') {
+    card.innerHTML = `
+      <button type="button" style="font-size:20px;margin-bottom:20px;color:var(--text);cursor:pointer;" data-go="signup"><i data-lucide="arrow-left"></i></button>
+      <div style="width:64px;height:64px;border-radius:50%;background:#DCFCE7;display:grid;place-items:center;margin-bottom:16px;"><i data-lucide="message-square-lock" style="width:30px;height:30px;color:#15803D;"></i></div>
+      <div class="auth-title">Verify your phone number</div>
+      <div class="auth-desc">We sent a 6-digit verification code by SMS to <b>${esc((codeInfo && codeInfo.sent_to) || (pendingSignup && pendingSignup.phone) || 'your phone')}</b>. Enter it below to complete your registration.</div>
+      ${authError?`<div style="color:var(--danger);font-size:13px;margin-bottom:14px;">${esc(authError)}</div>`:''}
+      <form id="codeForm" autocomplete="off">
+        <div class="field"><label>Verification code</label><input class="input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="------" required autofocus style="text-align:center;font-size:26px;letter-spacing:10px;font-weight:800;"/></div>
+        <button class="btn btn-primary btn-block" type="submit" id="codeBtn" style="margin-top:14px;padding:16px;border-radius:14px;">Verify &amp; create account</button>
+      </form>
+      <div style="text-align:center;margin-top:18px;font-size:13px;color:var(--muted);">Didn't get the code? <button type="button" id="resendBtn" onclick="resendSignupCode()" style="color:var(--primary);font-weight:700;background:none;border:0;cursor:pointer;"></button></div>
+      <div style="display:flex;gap:9px;align-items:flex-start;margin-top:18px;padding:12px 14px;background:var(--surface-2);border-radius:12px;font-size:12px;line-height:1.55;color:var(--muted);"><i data-lucide="shield-check" style="width:17px;height:17px;flex:0 0 17px;color:#15803D;"></i><span>For your security, never share this code with anyone, including Biashara Loans staff. The code expires in 10 minutes.</span></div>`;
+    lucide.createIcons();
+    startResendTimer();
+    return;
+  }
+
   if (authScreen === 'signin') {
     card.innerHTML = `
       <button type="button" style="font-size:20px;margin-bottom:20px;color:var(--text);cursor:pointer;" data-go="splash"><i data-lucide="arrow-left"></i></button>
@@ -685,8 +725,28 @@ $('#authCard').addEventListener('submit', async e=>{
   if (password !== confirmPassword) { authError = 'The passwords do not match. Please check and try again.'; renderAuth(); return; }
   if (!county) { authError = 'Please select your county.'; renderAuth(); return; }
   try {
-    // Register the customer with their selected county
-    const data = await api('/api/register', { method:'POST', body: { name, email, phone, password, county } });
+    // Step 1: text a verification code to the customer's phone. The account is only created after they enter it.
+    const r = await api('/api/register/send-code', { method:'POST', body: { phone } });
+    pendingSignup = { name, email, phone, password, county };
+    codeInfo = { sent_to: r.sent_to, resendAt: Date.now() + (r.resend_after || 60) * 1000 };
+    authScreen = 'verifycode'; authError = ''; renderAuth();
+  } catch (err) {
+    authError = err.message;
+    renderAuth();
+  }
+});
+
+// Step 2: customer enters the SMS code and the account is created.
+$('#authCard').addEventListener('submit', async e=>{
+  if (e.target.id!=='codeForm') return;
+  e.preventDefault();
+  if (!pendingSignup) { authScreen = 'signup'; renderAuth(); return; }
+  const code = String(new FormData(e.target).get('code')||'').replace(/\D/g,'');
+  if (code.length !== 6) { authError = 'Enter the 6-digit code.'; renderAuth(); return; }
+  const btn = document.getElementById('codeBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Verifying...'; }
+  try {
+    const data = await api('/api/register', { method:'POST', body: { ...pendingSignup, code } });
+    pendingSignup = null; codeInfo = null; clearInterval(resendTimer);
     
     // 2. Log them in automatically
     TOKEN = data.token; 
@@ -1684,7 +1744,8 @@ function viewDeposit(){
     {id:'absa', name:'Absa Bank', domain:'absabank.co.ke', initials:'ABSA'},
     {id:'sasapay', name:'SasaPay', domain:'sasapay.co.ke', initials:'SASA'},
     {id:'postapay', name:'PostaPay', domain:'postbank.co.ke', logo:'assets/postapay-logo.jpg', initials:'POSTA'},
-    {id:'konnect', name:'Konnect Wallet', domain:'wallet.sasakonnect.net', logo:'assets/konnect-wallet-logo.jpg', initials:'K'}
+    {id:'konnect', name:'Konnect Wallet', domain:'wallet.sasakonnect.net', logo:'assets/konnect-wallet-logo.jpg', initials:'K'},
+    {id:'yea', name:'Yea Bank', domain:'yea.bank', logo:'assets/yea-bank-logo.jpg', initials:'YEA'}
   ];
 
   function selectWithdrawalBank(id){
@@ -1757,7 +1818,7 @@ function viewDeposit(){
         .withdraw-subtitle{font-size:12px;line-height:1.6;color:#d5e7f7;max-width:310px;position:relative;z-index:1}
         .withdraw-bank-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:17px}
         .withdraw-bank-option{min-width:0;position:relative;display:flex;align-items:center;gap:10px;text-align:left;padding:12px 10px;border:1px solid var(--border,#e5e7eb);border-radius:16px;background:var(--card,#fff);color:var(--text,#111827);box-shadow:0 5px 16px rgba(15,23,42,.045);cursor:pointer;transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;animation:withdrawRise .55s both}
-        .withdraw-bank-option:nth-child(2){animation-delay:.05s}.withdraw-bank-option:nth-child(3){animation-delay:.1s}.withdraw-bank-option:nth-child(4){animation-delay:.15s}.withdraw-bank-option:nth-child(5){animation-delay:.2s}.withdraw-bank-option:nth-child(6){animation-delay:.25s}.withdraw-bank-option:nth-child(7){animation-delay:.3s}.withdraw-bank-option:nth-child(8){animation-delay:.35s}
+        .withdraw-bank-option:nth-child(2){animation-delay:.05s}.withdraw-bank-option:nth-child(3){animation-delay:.1s}.withdraw-bank-option:nth-child(4){animation-delay:.15s}.withdraw-bank-option:nth-child(5){animation-delay:.2s}.withdraw-bank-option:nth-child(6){animation-delay:.25s}.withdraw-bank-option:nth-child(7){animation-delay:.3s}.withdraw-bank-option:nth-child(8){animation-delay:.35s}.withdraw-bank-option:nth-child(9){animation-delay:.4s}
         .withdraw-bank-option:active{transform:scale(.97)}.withdraw-bank-option.selected{border:2px solid #16A34A;background:linear-gradient(135deg,rgba(14,165,233,.09),var(--card,#fff));box-shadow:0 8px 22px rgba(2,132,199,.14)}
         .withdraw-bank-logo-wrap{width:43px;height:43px;flex:0 0 43px;border-radius:13px;background:#f1f5f9;display:grid;place-items:center;overflow:hidden;padding:5px}
         .withdraw-bank-logo{width:100%;height:100%;object-fit:contain}.withdraw-bank-fallback{width:100%;height:100%;place-items:center;border-radius:9px;background:#DCFCE7;color:#075985;font-size:10px;font-weight:900;letter-spacing:-.3px}
