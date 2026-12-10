@@ -92,7 +92,7 @@ function normalizePhone(input) {
   return p;
 }
 
-async function sendSMS(phone, message) {
+async function sendSMS(phone, message, opts = {}) {
   const username = process.env.SMSGATE_USERNAME;
   const password = process.env.SMSGATE_PASSWORD;
   const deviceId = process.env.SMSGATE_DEVICE_ID;
@@ -114,6 +114,7 @@ async function sendSMS(phone, message) {
     const response = await axios.post('https://api.sms-gate.app/3rdparty/v1/messages', {
       textMessage: { text: message },
       deviceId: deviceId,
+      ...(opts.simNumber ? { simNumber: Number(opts.simNumber) } : {}),
       phoneNumbers: [recipient] // This will now be "+254750140380"
     }, {
       headers: {
@@ -280,7 +281,7 @@ async function checkHashPayStatus(checkoutId) {
   return await res.json();
 }
 
-let db, users, txs, loans, notifications, kyc, settings;
+let db, users, txs, loans, notifications, kyc, settings, signupCodes;
 
 async function connectDB() {
   const client = new MongoClient(MONGODB_URI);
@@ -292,6 +293,9 @@ async function connectDB() {
   notifications = db.collection('notifications');
   kyc = db.collection('kyc');
   settings = db.collection('settings');
+  signupCodes = db.collection('signup_codes');
+  await signupCodes.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 });
+  await signupCodes.createIndex({ phone: 1 }, { unique: true });
 
   await users.createIndex({ email: 1 }, { unique: true });
   await users.createIndex({ phone: 1 }, { unique: true });
@@ -462,6 +466,85 @@ function maskPhone(p) {
 
 // ============ AUTH & OTP ============
 
+// ---- Registration SMS verification ----
+// Codes are texted from either of two business SIMs (alternating, with automatic fallback to the other one).
+// Map each number to its SIM slot on the SMS-gateway phone with SMS_SIM_SLOT_0769798473 / SMS_SIM_SLOT_0750140380 (defaults 1 and 2).
+const SIGNUP_CODE_REQUIRED = process.env.SIGNUP_CODE_REQUIRED !== 'false';
+const SIGNUP_CODE_MINUTES = 10;
+const SIGNUP_CODE_RESEND_SECONDS = 60;
+const SIGNUP_CODE_MAX_ATTEMPTS = 5;
+const SIGNUP_CODE_MAX_SENDS_PER_HOUR = 5;
+const SIGNUP_SMS_SENDERS = [
+  { number: '0769798473', sim: Number(process.env.SMS_SIM_SLOT_0769798473 || 1) },
+  { number: '0750140380', sim: Number(process.env.SMS_SIM_SLOT_0750140380 || 2) }
+];
+let signupSenderCursor = 0;
+const signupIpHits = new Map();
+
+function signupCodeDigest(phone, code) {
+  return crypto.createHmac('sha256', PIN_PEPPER).update('signup:' + String(phone) + ':' + String(code)).digest('hex');
+}
+
+async function sendSignupSMS(phone, message) {
+  const n = SIGNUP_SMS_SENDERS.length;
+  for (let i = 0; i < n; i++) {
+    const idx = (signupSenderCursor + i) % n;
+    const sender = SIGNUP_SMS_SENDERS[idx];
+    if (await sendSMS(phone, message, { simNumber: sender.sim })) {
+      signupSenderCursor = (idx + 1) % n;
+      console.log(`Signup code sent from ${sender.number}`);
+      return true;
+    }
+  }
+  return false;
+}
+
+app.post('/api/register/send-code', async (req, res) => {
+  try {
+    const norm = normalizePhone(req.body.phone);
+    if (!/^254[17]\d{8}$/.test(norm)) return res.status(400).json({ error: 'Enter a valid Kenyan phone number, for example 0712 345 678.' });
+    if (norm === '254750140380') return res.status(400).json({ error: 'This phone number is reserved for administration.' });
+    if (await users.findOne({ phone: norm }, { projection: { _id: 1 } })) {
+      return res.status(400).json({ error: 'This phone number is already registered. Please sign in instead.' });
+    }
+
+    // Per-device limit so the SMS line cannot be used to spam other people.
+    const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
+    const hourAgo = Date.now() - 3600000;
+    const hits = (signupIpHits.get(ip) || []).filter(t => t > hourAgo);
+    if (hits.length >= 10) return res.status(429).json({ error: 'Too many attempts. Please try again later.' });
+    hits.push(Date.now()); signupIpHits.set(ip, hits);
+
+    const now = Date.now();
+    const prev = await signupCodes.findOne({ phone: norm });
+    if (prev) {
+      const elapsed = now - new Date(prev.sent_at).getTime();
+      if (elapsed < SIGNUP_CODE_RESEND_SECONDS * 1000) {
+        const wait = Math.ceil((SIGNUP_CODE_RESEND_SECONDS * 1000 - elapsed) / 1000);
+        return res.status(429).json({ error: `Please wait ${wait} seconds before requesting another code.`, retry_after: wait });
+      }
+      const recent = (prev.sends || []).filter(t => new Date(t).getTime() > hourAgo);
+      if (recent.length >= SIGNUP_CODE_MAX_SENDS_PER_HOUR) return res.status(429).json({ error: 'Too many codes requested for this number. Please try again in an hour.' });
+    }
+
+    const code = String(crypto.randomInt(100000, 1000000));
+    const sends = ((prev && prev.sends) || []).filter(t => new Date(t).getTime() > hourAgo).concat([new Date(now)]);
+    await signupCodes.updateOne({ phone: norm }, {
+      $set: { code_hash: signupCodeDigest(norm, code), expires_at: new Date(now + SIGNUP_CODE_MINUTES * 60000), attempts: 0, sent_at: new Date(now), sends }
+    }, { upsert: true });
+
+    const sent = await sendSignupSMS(norm, `BIASHARA LOANS: Your verification code is ${code}. It expires in ${SIGNUP_CODE_MINUTES} minutes. Do not share this code with anyone, including our staff.`);
+    if (!sent) {
+      await signupCodes.deleteOne({ phone: norm });
+      return res.status(503).json({ error: 'We could not send the verification code right now. Please try again shortly.' });
+    }
+    res.json({ ok: true, sent_to: maskPhone(norm), expires_in_minutes: SIGNUP_CODE_MINUTES, resend_after: SIGNUP_CODE_RESEND_SECONDS });
+  } catch (e) {
+    console.error('Signup send-code error:', e);
+    res.status(500).json({ error: 'Could not send the verification code. Please try again.' });
+  }
+});
+
 app.post('/api/register', async (req, res) => {
   try {
     const { name, email, phone, password, idNumber, referral, county } = req.body;
@@ -484,6 +567,25 @@ app.post('/api/register', async (req, res) => {
     const existing = await users.findOne({ $or: [{ email: email.toLowerCase() }, { phone: norm }] });
     if (existing) return res.status(400).json({ error: 'Email or phone already registered' });
 
+    // The phone number must be confirmed with the SMS code before the account is created.
+    if (SIGNUP_CODE_REQUIRED) {
+      const code = String(req.body.code || '').replace(/\D/g, '');
+      if (code.length !== 6) return res.status(400).json({ error: 'Enter the 6-digit verification code sent to your phone.', code_required: true });
+      const rec = await signupCodes.findOne({ phone: norm });
+      if (!rec || new Date() > new Date(rec.expires_at)) {
+        return res.status(400).json({ error: 'This code has expired. Please request a new one.', code_required: true });
+      }
+      if ((rec.attempts || 0) >= SIGNUP_CODE_MAX_ATTEMPTS) {
+        await signupCodes.deleteOne({ phone: norm });
+        return res.status(429).json({ error: 'Too many incorrect attempts. Please request a new code.', code_required: true });
+      }
+      if (!safeEqualHex(rec.code_hash, signupCodeDigest(norm, code))) {
+        await signupCodes.updateOne({ phone: norm }, { $inc: { attempts: 1 } });
+        return res.status(400).json({ error: 'Incorrect verification code. Please check and try again.', code_required: true });
+      }
+      await signupCodes.deleteOne({ phone: norm });
+    }
+
     const hash = await bcrypt.hash(password, 10);
     const userCode = generateReferralCode(name);
     const accountNumber = await generateAccountNumber();
@@ -501,7 +603,7 @@ app.post('/api/register', async (req, res) => {
     const newUserId = result.insertedId.toString();
 
     // Send Welcome SMS via Android Phone
-    await sendSMS(norm, `Welcome to Biashara Loans, ${name.split(' ')[0]}! Your account is ready.`);
+    await sendSMS(norm, `BIASHARA LOANS: Welcome, ${name.split(' ')[0]}! Your account is now active. Your account number is ${accountNumber}. Log in to set up your PIN.`);
 
     notify(norm, 'Welcome!', `Welcome ${name.split(' ')[0]}! Your Biashara Loan wallet is ready.`, newUserId);
 
