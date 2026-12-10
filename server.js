@@ -647,6 +647,94 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
+// ============ FORGOT PASSWORD (SMS code) ============
+const PW_RESET_MINUTES = 10;
+const PW_RESET_MAX_ATTEMPTS = 5;
+const PW_RESET_RESEND_SECONDS = 60;
+const pwResetIpHits = new Map();
+
+app.post('/api/password/forgot', async (req, res) => {
+  try {
+    const norm = normalizePhone(req.body.phone);
+    if (!/^254[17]\d{8}$/.test(norm)) return res.status(400).json({ error: 'Enter the phone number you registered with, for example 0712 345 678.' });
+
+    const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
+    const hourAgo = Date.now() - 3600000;
+    const hits = (pwResetIpHits.get(ip) || []).filter(t => t > hourAgo);
+    if (hits.length >= 8) return res.status(429).json({ error: 'Too many attempts. Please try again later.' });
+    hits.push(Date.now()); pwResetIpHits.set(ip, hits);
+
+    // Same answer whether or not the number exists, so nobody can probe for registered numbers.
+    const generic = { ok: true, sent_to: maskPhone(norm), expires_in_minutes: PW_RESET_MINUTES, resend_after: PW_RESET_RESEND_SECONDS };
+    const user = await users.findOne({ phone: norm });
+    if (!user) return res.json(generic);
+
+    const now = Date.now();
+    if (user.pw_reset_sent_at) {
+      const elapsed = now - new Date(user.pw_reset_sent_at).getTime();
+      if (elapsed < PW_RESET_RESEND_SECONDS * 1000) {
+        const wait = Math.ceil((PW_RESET_RESEND_SECONDS * 1000 - elapsed) / 1000);
+        return res.status(429).json({ error: `Please wait ${wait} seconds before requesting another code.` });
+      }
+    }
+
+    const otp = String(crypto.randomInt(100000, 1000000));
+    await users.updateOne({ _id: user._id }, { $set: {
+      pw_reset_hash: otpDigest('pw:' + user._id, otp),
+      pw_reset_expires: new Date(now + PW_RESET_MINUTES * 60000),
+      pw_reset_attempts: 0,
+      pw_reset_sent_at: new Date(now)
+    } });
+
+    let sent = await sendSMS(user.phone, `BIASHARA LOANS: Your password reset code is ${otp}. It expires in ${PW_RESET_MINUTES} minutes. Never share this code with anyone, including our staff.`);
+    if (!sent && user.email) {
+      const html = `<div style="font-family:Arial,sans-serif;max-width:500px;margin:0 auto;padding:20px;border:1px solid #eee;border-radius:10px;"><h2 style="text-align:center;">Reset Your Password</h2><p>Use this code to reset your Biashara Loans password.</p><div style="background:#f0f2f5;padding:15px;text-align:center;font-size:24px;font-weight:bold;letter-spacing:5px;margin:20px 0;border-radius:8px;">${otp}</div><p style="color:#666;font-size:12px;">This code expires in ${PW_RESET_MINUTES} minutes. If you did not request it, ignore this email.</p></div>`;
+      sent = await sendEmail(user.email, 'Your Password Reset Code - Biashara Loans', html);
+    }
+    if (!sent) {
+      await users.updateOne({ _id: user._id }, { $unset: { pw_reset_hash: '', pw_reset_expires: '', pw_reset_attempts: '', pw_reset_sent_at: '' } });
+      return res.status(503).json({ error: 'We could not send the code right now. Please try again shortly.' });
+    }
+    res.json(generic);
+  } catch (e) {
+    console.error('Password forgot error:', e);
+    res.status(500).json({ error: 'Could not start the password reset. Please try again.' });
+  }
+});
+
+app.post('/api/password/reset', async (req, res) => {
+  try {
+    const norm = normalizePhone(req.body.phone);
+    const code = String(req.body.code || '').replace(/\D/g, '');
+    const password = String(req.body.password || '');
+    if (code.length !== 6) return res.status(400).json({ error: 'Enter the 6-digit code.' });
+    if (password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters.' });
+
+    const bad = { error: 'Incorrect or expired code. Please check and try again, or request a new one.' };
+    const user = await users.findOne({ phone: norm });
+    if (!user || !user.pw_reset_hash || !user.pw_reset_expires) return res.status(400).json(bad);
+
+    const clear = { $unset: { pw_reset_hash: '', pw_reset_expires: '', pw_reset_attempts: '' } };
+    if (new Date() > new Date(user.pw_reset_expires)) { await users.updateOne({ _id: user._id }, clear); return res.status(400).json({ error: 'This code has expired. Please request a new one.' }); }
+    if ((user.pw_reset_attempts || 0) >= PW_RESET_MAX_ATTEMPTS) { await users.updateOne({ _id: user._id }, clear); return res.status(429).json({ error: 'Too many incorrect codes. Please request a new one.' }); }
+
+    if (!safeEqualHex(otpDigest('pw:' + user._id, code), user.pw_reset_hash)) {
+      const attempts = (user.pw_reset_attempts || 0) + 1;
+      if (attempts >= PW_RESET_MAX_ATTEMPTS) { await users.updateOne({ _id: user._id }, clear); return res.status(429).json({ error: 'Too many incorrect codes. Please request a new one.' }); }
+      await users.updateOne({ _id: user._id }, { $set: { pw_reset_attempts: attempts } });
+      return res.status(400).json({ error: 'Incorrect code. Please check and try again.' });
+    }
+
+    const hash = await bcrypt.hash(password, 10);
+    await users.updateOne({ _id: user._id }, { $set: { password_hash: hash }, $unset: { pw_reset_hash: '', pw_reset_expires: '', pw_reset_attempts: '', pw_reset_sent_at: '' } });
+    try { notify(user.phone, '🔐 Password Changed', 'Your Biashara Loans password was reset. If this was not you, contact support immediately.', user._id.toString()); } catch (_) {}
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('Password reset error:', e);
+    res.status(500).json({ error: 'Could not reset your password. Please try again.' });
+  }
+});
+
 app.get('/api/me', auth, async (req, res) => {
   try {
     const user = await getUserById(req.userId);
