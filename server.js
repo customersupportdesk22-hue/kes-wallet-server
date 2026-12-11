@@ -734,24 +734,6 @@ app.post('/api/register/google', async (req, res) => {
   }
 });
 
-// ============ CUSTOMER LOCATION (asked after sign-in, with the customer's permission) ============
-app.put('/api/me/location', auth, async (req, res) => {
-  try {
-    const status = ['granted', 'denied', 'skipped'].includes(req.body.status) ? req.body.status : 'skipped';
-    const set = { location_prompt: { status, at: new Date() } };
-    if (status === 'granted') {
-      const lat = Number(req.body.lat), lng = Number(req.body.lng);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-        return res.status(400).json({ error: 'Invalid location' });
-      }
-      // Rounded to about 100 m: enough for fraud checks and service coverage, not for tracking.
-      set.last_location = { lat: Math.round(lat * 1000) / 1000, lng: Math.round(lng * 1000) / 1000, accuracy_m: Math.round(Number(req.body.accuracy) || 0), at: new Date() };
-    }
-    await users.updateOne({ _id: new ObjectId(req.userId) }, { $set: set });
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: 'Could not save location' }); }
-});
-
 // ============ FORGOT PASSWORD (SMS code) ============
 const PW_RESET_MINUTES = 10;
 const PW_RESET_MAX_ATTEMPTS = 5;
