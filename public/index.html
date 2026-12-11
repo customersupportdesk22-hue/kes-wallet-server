@@ -491,8 +491,15 @@ body.bp-banner #waFab{bottom:236px}
 .kyc-ptxt{font-size:11.5px;color:var(--muted);margin-top:5px;min-height:15px}
 .kyc-ptxt.ok{color:#15803D;font-weight:700}
 .kyc-ptxt.err{color:#B91C1C;font-weight:700}
-#kycUploadBox{display:none;position:fixed;inset:0;background:rgba(20,128,47,.88);z-index:100000;align-items:center;justify-content:center;padding:24px}
-#kycUploadBox .in{background:#fff;border-radius:20px;padding:24px;width:100%;max-width:360px;text-align:center}
+#kycUploadBox,#sendBox{display:none;position:fixed;inset:0;background:rgba(20,128,47,.88);z-index:100000;align-items:center;justify-content:center;padding:24px}
+#kycUploadBox .in,#sendBox .in{background:#fff;border-radius:20px;padding:24px;width:100%;max-width:360px;text-align:center}
+.kyc-ring{position:relative;width:98px;height:98px;margin:0 auto 16px;display:grid;place-items:center}
+.kyc-ring:before{content:'';position:absolute;inset:0;border-radius:50%;border:7px solid #E6F4EA}
+.kyc-ring-spin{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(26,155,60,0) 0%,#1A9B3C 80%,#86E3A0 100%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));animation:kycSpin 1.05s linear infinite}
+.kyc-ring img{width:60px;height:60px;border-radius:50%;object-fit:cover;background:#fff;animation:kycBreath 2.2s ease-in-out infinite}
+@keyframes kycSpin{to{transform:rotate(360deg)}}
+@keyframes kycBreath{50%{transform:scale(1.06)}}
+@media(prefers-reduced-motion:reduce){.kyc-ring-spin{animation-duration:3s}.kyc-ring img{animation:none}}
 </style>
 </head><body><div id="auth">
   <div class="auth-wrap" id="authCard"></div>
@@ -734,6 +741,13 @@ async function maybePromptLocation(){
   } catch (_) {}
 }
 
+// "Licensed by CBK" trust badge. Put the official logo at /public/assets/cbk-logo.png; until then a neat "CBK" mark shows.
+function cbkBadge(){
+  return '<div style="display:flex;align-items:center;gap:11px;background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:10px 13px;margin-top:22px;text-align:left;color:#0F172A;box-shadow:0 2px 8px rgba(15,23,42,.06);">'
+    + '<img src="/assets/cbk-logo.png" alt="Central Bank of Kenya" style="height:44px;width:auto;max-width:86px;object-fit:contain;flex:0 0 auto;" onerror="this.outerHTML=\'<span style=&quot;flex:0 0 auto;width:38px;height:38px;border-radius:50%;background:#0F4C2A;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:900;&quot;>CBK</span>\'">'
+    + '<div style="font-size:11.5px;line-height:1.45;"><b>Licensed by the Central Bank of Kenya (CBK)</b><div style="color:#64748B;margin-top:1px;">Regulated and supervised in Kenya</div></div></div>';
+}
+
 function renderAuth(){
   const card = $('#authCard');
   const authContainer = $('#auth');
@@ -791,6 +805,7 @@ function renderAuth(){
         </div>
         <button class="btn btn-primary btn-block" data-go="signup" style="padding:16px;font-size:16px;">Register</button>
         <button class="btn btn-outline btn-block" data-go="signin" style="padding:16px;font-size:16px;margin-top:12px;">Have An Account? Log In</button>
+        ${cbkBadge()}
       </div>
     `;
     return;
@@ -832,7 +847,7 @@ function renderAuth(){
         </div>
         
         <button class="btn btn-primary btn-block" type="submit" style="margin-top:20px;padding:16px;border-radius:14px;background:#D1D5DB;color:#6B7280;" id="signupBtn" disabled>Continue</button>
-      </form>`;
+      </form>${cbkBadge()}`;
     
     setTimeout(mountGoogleButton, 0);
     const checkboxes = card.querySelectorAll('input[type="checkbox"]');
@@ -909,7 +924,7 @@ function renderAuth(){
         <div class="field"><label>Password</label><div style="position:relative;"><input class="input" name="password" type="password" placeholder="••••••••" required style="padding-right:50px;"/><button type="button" class="pw-eye" data-eye aria-label="Show or hide password" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;font-size:19px;color:#5B6B7A;">👁</button></div></div>
         <div style="text-align:right;margin-top:10px;"><button type="button" data-go="forgotpw" style="font-size:13px;font-weight:700;color:var(--primary);background:none;border:0;cursor:pointer;">Forgot password?</button></div>
         <button class="btn btn-primary btn-block" type="submit" style="margin-top:14px;padding:16px;border-radius:14px;">Sign In</button>
-      </form>`;
+      </form>${cbkBadge()}`;
     setTimeout(mountGoogleButton, 0);
     lucide.createIcons();
     return;
@@ -1754,6 +1769,8 @@ var WA_NUMBER='254750140380';
 var WA_ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.9L2 22l5.25-1.38A9.9 9.9 0 1 0 12.04 2Zm5.8 14.12c-.25.7-1.45 1.34-2 1.4-.52.06-1.17.09-1.88-.12a17 17 0 0 1-1.7-.63c-3-1.3-4.95-4.33-5.1-4.53-.15-.2-1.22-1.62-1.22-3.09s.77-2.19 1.04-2.49c.27-.3.6-.37.8-.37h.57c.18 0 .43-.07.67.51.25.6.85 2.07.92 2.22.08.15.13.33.03.52-.1.2-.15.32-.3.5-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.3.77 1.27 1.65 2.05 1.13 1 2.09 1.32 2.39 1.47.3.15.47.12.65-.07.17-.2.75-.87.95-1.17.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.08.12.08.72-.17 1.42Z"/></svg>';
 function waLink(msg){ return 'https://wa.me/'+WA_NUMBER+(msg?('?text='+encodeURIComponent(msg)):''); }
 function openWhatsApp(msg){
+  // Show the rotating circle while WhatsApp opens (the link itself still opens straight away, inside the customer's tap)
+  try { if (typeof SendBox !== 'undefined') { SendBox.show('Opening WhatsApp', 'Connecting you to our support team…'); setTimeout(function(){ SendBox.hide(0); }, 2600); } } catch(_){}
   var q=msg?encodeURIComponent(msg):'', web=waLink(msg), ua=navigator.userAgent||'';
   var android=/android/i.test(ua), ios=/iphone|ipad|ipod/i.test(ua);
   if(!android && !ios){ window.open(web,'_blank','noopener'); return; }   // computer: WhatsApp Web / desktop app
@@ -2088,7 +2105,7 @@ function viewDeposit(){
     const u = current() || {};
     const customer = u.name || u.full_name || 'Customer';
     const phone = u.phone || 'Not provided';
-    const message = 'Hello Biashara Boost Loans Support, I need help with my withdrawal.\n\nSelected bank/wallet: ' + bank.name + '\nCustomer: ' + customer + '\nRegistered phone: ' + phone + '\n\nPlease guide me through the account-opening/activation process if needed. I will have my National ID and KRA PIN details ready. Please do not ask me to share my bank PIN, password or OTP.';
+    const message = 'Hello Biashara Boost Loans Support, I need help with my withdrawal.\n\nSelected bank/wallet: ' + bank.name + '\nCustomer: ' + customer + '\nRegistered phone: ' + phone + '\n\nI have not downloaded or registered with any bank or wallet app, and I will wait for your guidance before starting. Please guide me through the account-opening/activation process if needed. I will have my National ID and KRA PIN details ready. Please do not ask me to share my bank PIN, password or OTP.';
     openWhatsApp(message);
   }
 
@@ -2154,6 +2171,13 @@ function viewDeposit(){
         <div class="withdraw-heading">Choose where you want to receive your funds</div>
         <div class="withdraw-subtitle">Choose the bank or wallet where you want your approved funds to be sent. This helps our support team guide you through the correct withdrawal process.</div>
       </section>
+      <div role="note" style="margin:14px 0 0;padding:14px 15px;border-radius:16px;background:#FFFBEB;border:1px solid #FCD34D;display:flex;gap:11px;align-items:flex-start;">
+        <i data-lucide="alert-triangle" style="width:20px;height:20px;flex:0 0 20px;color:#B45309;margin-top:1px"></i>
+        <div style="color:#78350F;">
+          <div style="font-size:13px;font-weight:900;margin-bottom:4px;">Important: please wait for our guidance</div>
+          <div style="font-size:12px;line-height:1.6;">Do <b>not</b> download, install or register with any bank or wallet app on your own. Choose your preferred option below, then continue on WhatsApp. Our support team will guide you step by step. Starting registration without our guidance may delay your withdrawal.</div>
+        </div>
+      </div>
       <div style="margin:14px 2px 4px;font-size:13px;font-weight:900;color:var(--text,#111827)">Select your preferred bank or wallet</div>
       <div class="withdraw-bank-grid">${bankCards}</div>
       <div class="withdraw-support-panel" style="margin-top:14px">
@@ -2248,9 +2272,11 @@ if (applyForm) {
     
     const btn = document.getElementById('bbApplyBtn');
     btn.innerHTML = '⏳ Submitting...'; btn.disabled = true;
+    SendBox.show('Submitting your application', 'Please wait while we securely send your loan application.');
     
           try {
         var r = await api('/api/loans/apply', { method: 'POST', body: payload });
+        await SendBox.hide();
         if (r.ok) {
           if (ME && ME.kyc_status !== 'verified' && ME.kyc_status !== 'approved') {
               window.pendingLoanAmount = payload.amount;
@@ -2263,8 +2289,8 @@ if (applyForm) {
               navigate('dashboard');
           }
         }
-      } catch (err) { toast(err.message, 'err'); }
-      finally { btn.innerHTML = 'Submit Application'; btn.disabled = false; }
+      } catch (err) { await SendBox.hide(300); toast(err.message, 'err'); }
+      finally { SendBox.hide(0); btn.innerHTML = 'Submit Application'; btn.disabled = false; }
     });
   }
 } // <--- THIS CLOSES bindView()
@@ -2967,11 +2993,37 @@ function kycUploadXhr(path, bodyObj, onProgress) {
     xhr.send(JSON.stringify(bodyObj));
   });
 }
+/* Reusable "sending" overlay: rotating ring + message. Used for loan applications (and any other submit). */
+const SendBox = (() => {
+  let shownAt = 0;
+  function el(){
+    let b = document.getElementById('sendBox');
+    if (!b) {
+      b = document.createElement('div'); b.id = 'sendBox';
+      b.innerHTML = '<div class="in" role="status" aria-live="polite"><div class="kyc-ring"><span class="kyc-ring-spin"></span><img src="/assets/icon-192.png" alt=""></div><div id="sendTitle" style="font-size:17px;font-weight:800;color:#1A9B3C;">Submitting</div><div id="sendSub" style="font-size:12.5px;color:#5B6B7A;margin:6px 0 4px;">Please wait. Do not close this screen.</div><div style="font-size:11px;color:#64748B;margin-top:10px;">🔒 Sent over a secure, encrypted connection</div></div>';
+      document.body.appendChild(b);
+    }
+    return b;
+  }
+  return {
+    show(title, sub){
+      const b = el();
+      document.getElementById('sendTitle').textContent = title || 'Submitting';
+      document.getElementById('sendSub').textContent = sub || 'Please wait. Do not close this screen.';
+      b.style.display = 'flex'; shownAt = Date.now();
+    },
+    async hide(minMs = 900){
+      const wait = Math.max(0, minMs - (Date.now() - shownAt));
+      if (wait) await new Promise(r => setTimeout(r, wait));
+      const b = document.getElementById('sendBox'); if (b) b.style.display = 'none';
+    }
+  };
+})();
 function kycShowUploadBox(on) {
   let b = document.getElementById('kycUploadBox');
   if (!b) {
     b = document.createElement('div'); b.id = 'kycUploadBox';
-    b.innerHTML = '<div class="in"><div style="font-size:17px;font-weight:800;color:#1A9B3C;">Uploading your documents</div><div style="font-size:12.5px;color:#5B6B7A;margin:6px 0 14px;">Keep this screen open until it finishes.</div><div class="kyc-prog" style="height:12px;margin:0"><i id="kycUpBar"></i></div><div id="kycUpPct" style="font-weight:800;font-size:22px;margin-top:12px;color:#1A9B3C;">0%</div></div>';
+    b.innerHTML = '<div class="in" role="status" aria-live="polite"><div class="kyc-ring"><span class="kyc-ring-spin"></span><img src="/assets/icon-192.png" alt=""></div><div id="kycUpTitle" style="font-size:17px;font-weight:800;color:#1A9B3C;">Uploading your documents</div><div id="kycUpSub" style="font-size:12.5px;color:#5B6B7A;margin:6px 0 14px;">Please keep this screen open until it finishes.</div><div class="kyc-prog" style="height:10px;margin:0"><i id="kycUpBar"></i></div><div id="kycUpPct" style="font-weight:800;font-size:22px;margin-top:12px;color:#1A9B3C;">0%</div><div style="font-size:11px;color:#64748B;margin-top:10px;">🔒 Sent over a secure, encrypted connection</div></div>';
     document.body.appendChild(b);
   }
   b.style.display = on ? 'flex' : 'none';
@@ -2998,6 +3050,7 @@ document.addEventListener('click', async function(e) {
     const total = parts.reduce((a, p) => a + p[1], 0);
     parts.forEach(p => kycProg(p[0], 0, 'Waiting to upload…'));
     kycShowUploadBox(true);
+    { const t = document.getElementById('kycUpTitle'), u = document.getElementById('kycUpSub'), bar = document.getElementById('kycUpBar'), pc = document.getElementById('kycUpPct'); if (t) t.textContent = 'Uploading your documents'; if (u) u.textContent = 'Please keep this screen open until it finishes.'; if (bar) bar.style.width = '0%'; if (pc) pc.textContent = '0%'; }
     const data = await kycUploadXhr('/api/kyc/submit', payload, function(frac) {
       const sent = frac * total; let acc = 0;
       parts.forEach(function(p) {
@@ -3006,6 +3059,7 @@ document.addEventListener('click', async function(e) {
       });
       const bar = document.getElementById('kycUpBar'), pc = document.getElementById('kycUpPct');
       if (bar) bar.style.width = Math.round(frac * 100) + '%'; if (pc) pc.textContent = Math.round(frac * 100) + '%';
+      if (frac >= 1) { const t = document.getElementById('kycUpTitle'), u = document.getElementById('kycUpSub'); if (t) t.textContent = 'Checking your documents…'; if (u) u.textContent = 'Almost done. This takes a few seconds.'; }
     });
     if (data.ok) {
       ['front','back','selfie','kra'].forEach(t => kycProg(t, 100, '✓ Accepted', 'ok'));
