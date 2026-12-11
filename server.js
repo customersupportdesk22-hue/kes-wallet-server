@@ -654,6 +654,63 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
+// ============ LANDING PAGE CONTENT: trust figure + real customer testimonials (managed by admin) ============
+const HOME_KEY = 'home_content';
+const cleanTxt = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+
+async function readHomeContent() {
+  const d = (await settings.findOne({ key: HOME_KEY })) || {};
+  const st = d.customers_stat || {};
+  return {
+    customers_stat: { enabled: st.enabled === true, value: cleanTxt(st.value, 24), label: cleanTxt(st.label, 60) || 'customers across Kenya' },
+    testimonials: Array.isArray(d.testimonials) ? d.testimonials : []
+  };
+}
+
+// Public: only what customers may see. Nothing is shown unless the admin has added it.
+app.get('/api/public/home-content', async (req, res) => {
+  try {
+    const c = await readHomeContent();
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json({
+      customers_stat: c.customers_stat.enabled && c.customers_stat.value ? { value: c.customers_stat.value, label: c.customers_stat.label } : null,
+      testimonials: c.testimonials.filter((t) => t.show !== false).map((t) => ({ name: t.name, place: t.place, text: t.text, stars: t.stars }))
+    });
+  } catch (e) { res.json({ customers_stat: null, testimonials: [] }); }
+});
+
+app.get('/api/admin/home-content', auth, async (req, res) => {
+  try {
+    const admin = await getUserById(req.userId);
+    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+    res.json(await readHomeContent());
+  } catch (e) { res.status(500).json({ error: 'Failed to load' }); }
+});
+
+app.put('/api/admin/home-content', auth, async (req, res) => {
+  try {
+    const admin = await getUserById(req.userId);
+    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+    const st = req.body.customers_stat || {};
+    const list = Array.isArray(req.body.testimonials) ? req.body.testimonials.slice(0, 20) : [];
+    const testimonials = [];
+    for (const t of list) {
+      const name = cleanTxt(t.name, 60), place = cleanTxt(t.place, 60), text = cleanTxt(t.text, 300);
+      const stars = Math.round(Number(t.stars));
+      if (!name && !text) continue;
+      if (!name || text.length < 10) return res.status(400).json({ error: 'Each testimonial needs a name and at least 10 characters of text.' });
+      if (!(stars >= 1 && stars <= 5)) return res.status(400).json({ error: 'Stars must be from 1 to 5.' });
+      testimonials.push({ name, place, text, stars, show: t.show !== false });
+    }
+    const value = cleanTxt(st.value, 24);
+    await settings.updateOne({ key: HOME_KEY }, { $set: {
+      customers_stat: { enabled: st.enabled === true && !!value, value, label: cleanTxt(st.label, 60) || 'customers across Kenya' },
+      testimonials, updated_at: new Date(), updated_by: String(admin._id)
+    } }, { upsert: true });
+    res.json({ ok: true, ...(await readHomeContent()) });
+  } catch (e) { console.error(e); res.status(500).json({ error: 'Failed to save' }); }
+});
+
 // ============ GOOGLE SIGN-IN ============
 // Needs GOOGLE_CLIENT_ID (Google Cloud Console -> Credentials -> OAuth client ID, type "Web application").
 const GOOGLE_CLIENT_ID = () => String(process.env.GOOGLE_CLIENT_ID || '').trim();
@@ -1864,6 +1921,7 @@ app.post('/api/loans/apply', auth, async (req, res) => {
     const amt = Number(String(amount || '').replace(/[^\d.]/g, ''));
     const mnths = Number(String(months || '').replace(/[^\d]/g, ''));
     if (!amt || amt <= 0) return res.status(400).json({ error: 'Invalid amount.' });
+    if (amt < 1000 || amt > 500000) return res.status(400).json({ error: 'Loan amount must be between KES 1,000 and KES 500,000.' });
     if (!mnths || mnths <= 0) return res.status(400).json({ error: 'Invalid months.' });
 
     const existingLoan = await loans.findOne({ user_id: req.userId, status: { $in: ['pending', 'active'] } });
