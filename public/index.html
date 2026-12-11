@@ -491,6 +491,44 @@ body.bp-banner #waFab{bottom:236px}
 .kyc-ptxt{font-size:11.5px;color:var(--muted);margin-top:5px;min-height:15px}
 .kyc-ptxt.ok{color:#15803D;font-weight:700}
 .kyc-ptxt.err{color:#B91C1C;font-weight:700}
+/* ---------- cinematic welcome screen ---------- */
+.sp-bg{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.sp-orb{position:absolute;border-radius:50%;filter:blur(64px);animation:spFloat 15s ease-in-out infinite}
+.sp-orb.o1{width:320px;height:320px;background:#4ADE80;opacity:.5;top:-90px;left:-100px}
+.sp-orb.o2{width:280px;height:280px;background:#047857;opacity:.65;bottom:-70px;right:-90px;animation-delay:-5s}
+.sp-orb.o3{width:210px;height:210px;background:#BBF7D0;opacity:.22;top:40%;left:52%;animation-delay:-9s}
+.sp-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);background-size:38px 38px;-webkit-mask-image:radial-gradient(ellipse at 50% 40%,#000 0%,transparent 72%);mask-image:radial-gradient(ellipse at 50% 40%,#000 0%,transparent 72%)}
+.sp-wrap{position:relative;z-index:1;text-align:center}
+.sp-rise{animation:spRise .85s cubic-bezier(.2,.8,.2,1) both}
+.sp-logo-wrap{position:relative;display:inline-block;margin-bottom:4px}
+.sp-halo{position:absolute;inset:-22px;border-radius:36px;background:radial-gradient(closest-side,rgba(187,247,208,.65),transparent);animation:spPulse 3.4s ease-in-out infinite}
+.sp-logo{position:relative;width:250px;max-width:78%;height:auto;background:#fff;border-radius:20px;padding:9px 12px;box-shadow:0 18px 44px rgba(2,44,20,.35)}
+.sp-welcome{font-size:21px;font-weight:800;color:#fff;letter-spacing:-.2px;margin:22px 0 4px;text-shadow:0 2px 14px rgba(2,44,20,.35)}
+.sp-sub{font-size:13px;color:rgba(255,255,255,.85);line-height:1.5;margin:0 auto;max-width:290px}
+.sp-steps{display:flex;align-items:flex-start;justify-content:center;gap:0;margin:0 0 24px}
+.sp-step{width:84px;text-align:center;color:#fff;font-size:11px;font-weight:700;line-height:1.3}
+.sp-step b{display:grid;place-items:center;width:34px;height:34px;margin:0 auto 6px;border-radius:50%;background:rgba(255,255,255,.18);border:1.5px solid rgba(255,255,255,.55);font-size:14px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.sp-line{flex:0 0 26px;height:2px;margin-top:16px;background:linear-gradient(90deg,rgba(255,255,255,.55),rgba(255,255,255,.2));border-radius:2px}
+.sp-tag{font-size:12px;font-weight:700;letter-spacing:2.2px;margin:16px 0 14px;color:rgba(255,255,255,.92)}
+.sp-points{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 0 20px}
+.sp-points span{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:#fff;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.25);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-radius:999px;padding:7px 12px}
+.sp-reg{position:relative;overflow:hidden;background:#fff!important;color:#0B6B26!important;border:0!important;font-weight:800!important;box-shadow:0 12px 30px rgba(2,44,20,.35)}
+.sp-reg:after{content:'';position:absolute;top:0;bottom:0;width:60px;left:-80px;background:linear-gradient(100deg,transparent,rgba(26,155,60,.28),transparent);transform:skewX(-20deg);animation:spShine 3.6s ease-in-out 1.4s infinite}
+.sp-login{background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.4)!important;color:#fff!important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.sp-actions{position:sticky;bottom:0;z-index:3;padding:16px 0 calc(8px + env(safe-area-inset-bottom,0px));margin:0 -6px;padding-left:6px;padding-right:6px;background:linear-gradient(to top,rgba(21,128,61,.97) 58%,rgba(21,128,61,0))}
+@media(max-height:820px){
+  .sp-logo{width:215px}.sp-welcome{font-size:19px;margin-top:14px}.sp-sub{font-size:12px}
+  .sp-tag{margin:12px 0 10px}.sp-points{margin-bottom:12px;gap:6px}.sp-points span{padding:6px 10px;font-size:11px}
+  .sp-steps{margin-bottom:6px}.sp-step b{width:30px;height:30px;font-size:13px}.sp-line{margin-top:14px}
+}
+@media(max-height:680px){.sp-sub{display:none}.sp-points{display:none}.sp-logo{width:190px}}
+.sp-foot{margin-top:18px;font-size:11px;color:rgba(255,255,255,.75)}
+.sp-foot a{color:#fff;text-decoration:underline;text-underline-offset:2px}
+@keyframes spRise{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes spFloat{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(34px,-26px) scale(1.12)}}
+@keyframes spPulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.06)}}
+@keyframes spShine{0%{left:-80px}55%,100%{left:120%}}
+@media(prefers-reduced-motion:reduce){.sp-orb,.sp-halo,.sp-reg:after,.sp-rise{animation:none!important}}
 #kycUploadBox,#sendBox{display:none;position:fixed;inset:0;background:rgba(20,128,47,.88);z-index:100000;align-items:center;justify-content:center;padding:24px}
 #kycUploadBox .in,#sendBox .in{background:#fff;border-radius:20px;padding:24px;width:100%;max-width:360px;text-align:center}
 .kyc-ring{position:relative;width:98px;height:98px;margin:0 auto 16px;display:grid;place-items:center}
@@ -688,59 +726,6 @@ async function onGoogleCredential(resp){
   } catch (err) { await SecureLoader.hide(700); authError = err.message; renderAuth(); }
 }
 
-// ---------- Ask the customer to turn on location (professional, with a clear reason) ----------
-function saveLocation(body){ return api('/api/me/location', { method:'PUT', body }).catch(()=>{}); }
-function getPosition(){
-  return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy:false, timeout:12000, maximumAge:600000 }));
-}
-async function syncLocationIfAllowed(){
-  try {
-    const p = await getPosition();
-    localStorage.setItem('bb_loc_sync', String(Date.now()));
-    saveLocation({ status:'granted', lat:p.coords.latitude, lng:p.coords.longitude, accuracy:p.coords.accuracy });
-    return true;
-  } catch (_) { return false; }
-}
-async function askForLocation(){
-  closeModal();
-  try {
-    const p = await getPosition();
-    localStorage.setItem('bb_loc_sync', String(Date.now()));
-    await saveLocation({ status:'granted', lat:p.coords.latitude, lng:p.coords.longitude, accuracy:p.coords.accuracy });
-    toast('Location is on. Thank you!', 'ok');
-  } catch (err) {
-    saveLocation({ status:'denied' });
-    localStorage.setItem('bb_loc_asked', String(Date.now()));
-    openModal(`<div style="text-align:center;padding:6px 0 2px;">
-      <div style="font-size:40px;margin-bottom:8px;">📍</div>
-      <div style="font-size:18px;font-weight:800;margin-bottom:8px;">Location is still off</div>
-      <div style="font-size:14px;color:var(--muted);line-height:1.55;margin-bottom:18px;">To turn it on: open your phone or browser <b>Settings → Site settings → Location</b>, allow this website, then reopen the app.</div>
-      <button class="btn btn-primary btn-block" onclick="closeModal()">OK</button></div>`);
-  }
-}
-function skipLocation(){ localStorage.setItem('bb_loc_asked', String(Date.now())); saveLocation({ status:'skipped' }); closeModal(); }
-async function maybePromptLocation(){
-  try {
-    if (!navigator.geolocation) return;
-    let state = 'prompt';
-    if (navigator.permissions && navigator.permissions.query) {
-      try { state = (await navigator.permissions.query({ name:'geolocation' })).state; } catch (_) {}
-    }
-    if (state === 'granted') {                                   // already allowed: refresh quietly at most once a day
-      if (Date.now() - Number(localStorage.getItem('bb_loc_sync') || 0) > 86400000) syncLocationIfAllowed();
-      return;
-    }
-    if (Date.now() - Number(localStorage.getItem('bb_loc_asked') || 0) < 3 * 86400000) return;   // do not nag: at most every 3 days
-    setTimeout(() => openModal(`<div style="text-align:center;padding:6px 0 2px;">
-      <div style="width:64px;height:64px;border-radius:50%;background:#DCFCE7;display:grid;place-items:center;margin:0 auto 12px;font-size:30px;">📍</div>
-      <div style="font-size:19px;font-weight:800;margin-bottom:8px;">Turn on your location</div>
-      <div style="font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:6px;">Please allow location access so Biashara Boost Loans can help keep your account secure, confirm you are in Kenya, and serve you better.</div>
-      <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:18px;">We only save an approximate location. See our <a href="/privacy.html" target="_blank" style="color:var(--primary);font-weight:700;">Privacy Policy</a>.</div>
-      <button class="btn btn-primary btn-block" style="padding:15px;border-radius:14px;" onclick="askForLocation()">Turn on location</button>
-      <button type="button" onclick="skipLocation()" style="margin-top:12px;font-size:13px;color:var(--muted);background:none;border:0;cursor:pointer;">Not now</button></div>`), 1500);
-  } catch (_) {}
-}
-
 // "Licensed by CBK" trust badge. Put the official logo at /public/assets/cbk-logo.png; until then a neat "CBK" mark shows.
 function cbkBadge(){
   return '<div style="display:flex;align-items:center;gap:11px;background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:10px 13px;margin-top:22px;text-align:left;color:#0F172A;box-shadow:0 2px 8px rgba(15,23,42,.06);">'
@@ -798,14 +783,20 @@ function renderAuth(){
     authContainer.className = 'bg-gradient';
     authContainer.style.display = 'flex';
     card.innerHTML = `
-      <div style="text-align:center;">
-        <div style="margin-bottom:40px;">
-          <img src="/assets/logo.png" alt="Biashara Boost Loans" style="width:240px;max-width:75%;height:auto;background:#fff;border-radius:16px;padding:8px 10px;">
-          <p style="font-size:12px;font-weight:600;letter-spacing:1px;margin-top:16px;opacity:0.9;">INSTANT | AFFORDABLE | LOANS</p>
+      <div class="sp-bg"><i class="sp-orb o1"></i><i class="sp-orb o2"></i><i class="sp-orb o3"></i><span class="sp-grid"></span></div>
+      <div class="sp-wrap">
+        <div class="sp-logo-wrap sp-rise"><span class="sp-halo"></span><img class="sp-logo" src="/assets/logo.png" alt="Biashara Boost Loans"></div>
+        <div class="sp-welcome sp-rise" style="animation-delay:.2s">Welcome to Biashara Boost Loans</div>
+        <div class="sp-sub sp-rise" style="animation-delay:.28s">Quick, affordable loans to help your business grow.</div>
+        <p class="sp-tag sp-rise" style="animation-delay:.36s">INSTANT | AFFORDABLE | LOANS</p>
+        <div class="sp-points sp-rise" style="animation-delay:.44s"><span>📱 Apply from your phone</span><span>🔒 Secure &amp; encrypted</span><span>🚀 Grow your business</span><span>💬 WhatsApp &amp; live chat support</span></div>
+        <div class="sp-steps sp-rise" style="animation-delay:.52s"><div class="sp-step"><b>1</b>Register</div><i class="sp-line"></i><div class="sp-step"><b>2</b>Verify your ID</div><i class="sp-line"></i><div class="sp-step"><b>3</b>Apply for a loan</div></div>
+        <div class="sp-actions">
+          <button class="btn btn-primary btn-block sp-reg sp-rise" data-go="signup" style="padding:17px;font-size:16.5px;border-radius:16px;animation-delay:.62s">Register &nbsp;→</button>
+          <button class="btn btn-outline btn-block sp-login sp-rise" data-go="signin" style="padding:16px;font-size:15.5px;margin-top:12px;border-radius:16px;animation-delay:.74s">Have An Account? Log In</button>
         </div>
-        <button class="btn btn-primary btn-block" data-go="signup" style="padding:16px;font-size:16px;">Register</button>
-        <button class="btn btn-outline btn-block" data-go="signin" style="padding:16px;font-size:16px;margin-top:12px;">Have An Account? Log In</button>
-        ${cbkBadge()}
+        <div class="sp-rise" style="animation-delay:.86s">${cbkBadge()}</div>
+        <div class="sp-foot sp-rise" style="animation-delay:1s"><a href="/terms.html" target="_blank">Terms</a> &nbsp;·&nbsp; <a href="/privacy.html" target="_blank">Privacy</a></div>
       </div>
     `;
     return;
@@ -2716,7 +2707,6 @@ async function enterApp(){
   loadActivationFee();
   navigate('dashboard');
   if(typeof startNotifyLive==='function') startNotifyLive();
-  maybePromptLocation();
   }
 async function boot(){
   initGoogle();
