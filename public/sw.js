@@ -2,7 +2,7 @@
 // broadcast every notification to ALL subscribers.
 
 // --- YOUR EXISTING PWA CACHE CODE ---
-const CACHE_NAME = 'biashara-v61'; // Bumped: signup SMS code, Yea Bank, balance eye fix
+const CACHE_NAME = 'biashara-v62'; // Bumped: new landing page, calculator, reviews
 const URLS_TO_CACHE = [
   '/',
   '/index.html',

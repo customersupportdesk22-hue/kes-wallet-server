@@ -491,6 +491,103 @@ body.bp-banner #waFab{bottom:236px}
 .kyc-ptxt{font-size:11.5px;color:var(--muted);margin-top:5px;min-height:15px}
 .kyc-ptxt.ok{color:#15803D;font-weight:700}
 .kyc-ptxt.err{color:#B91C1C;font-weight:700}
+/* ---------- landing page (logged-out visitors) ---------- */
+#auth.landing-mode{display:block!important;padding:0!important;background:#F3F8F4!important;color:#0F172A;min-height:100dvh}
+.landing-mode .auth-wrap{max-width:520px;margin:0 auto;padding:0}
+.lp{position:relative;font-family:inherit;color:#0F172A;padding-top:58px}
+.lp *{box-sizing:border-box}
+.lp-top{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:520px;z-index:40;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 2px 14px rgba(15,23,42,.08)}
+.lp-brand{height:38px;width:auto}
+.lp-login{background:#E7F5EB;color:#0B6B26;border:0;border-radius:12px;padding:10px 18px;font-weight:800;font-size:14px;cursor:pointer}
+.lp-hero{background:linear-gradient(160deg,#0B3D1E 0%,#0F6B2F 55%,#14803C 100%);color:#fff;padding:26px 16px 34px;position:relative;overflow:hidden}
+.lp-hero:before{content:'';position:absolute;width:300px;height:300px;border-radius:50%;background:#4ADE80;opacity:.18;filter:blur(60px);top:-120px;right:-100px}
+.lp-hero h1{font-size:25px;line-height:1.25;font-weight:800;margin:0 0 6px;position:relative}
+.lp-hero h1 b{color:#FDE047}
+.lp-hero>p{margin:0 0 18px;opacity:.9;font-size:14px;position:relative}
+.lp-card{background:#fff;color:#0F172A;border-radius:20px;padding:20px 18px;box-shadow:0 18px 44px rgba(2,30,14,.35);position:relative}
+.lp-card-h{font-size:17px;font-weight:800;margin-bottom:14px}
+.lp-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 10px}
+.lp-row label{font-size:14px;color:#475569;font-weight:600}
+.lp-amt{display:flex;align-items:baseline;gap:6px;border-bottom:2px solid #CBD5E1;padding-bottom:2px}
+.lp-amt span{color:#94A3B8;font-weight:700;font-size:14px}
+.lp-amt input{width:104px;border:0;outline:0;background:transparent;font-size:19px;font-weight:800;color:#0F172A;text-align:right;padding:0}
+.lp-slide{display:flex;align-items:center;gap:10px;margin-top:6px}
+.lp-slide button{flex:0 0 32px;height:32px;border-radius:50%;border:0;background:#0F6B2F;color:#fff;font-size:20px;line-height:1;font-weight:700;cursor:pointer}
+.lp-slide input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:6px;border-radius:6px;background:linear-gradient(90deg,#16A34A var(--p,10%),#D7E8DC var(--p,10%));outline:0}
+.lp-slide input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:6px solid #16A34A;box-shadow:0 2px 8px rgba(15,23,42,.3)}
+.lp-slide input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:6px solid #16A34A}
+.lp-ends{display:flex;justify-content:space-between;font-size:12px;color:#94A3B8;margin:6px 0 14px;padding:0 42px 0 42px}
+.lp-chips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px}
+.lp-chips button{min-width:0;padding:10px 2px;border-radius:12px;border:1.5px solid #D7E8DC;background:#fff;color:#334155;font-weight:700;font-size:12.5px;cursor:pointer}
+.lp-chips button.on{background:#0F6B2F;border-color:#0F6B2F;color:#fff}
+.lp-res{border-top:1px solid #E2E8F0;padding-top:12px;margin-bottom:14px}
+.lp-res div{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:#475569;padding:5px 0}
+.lp-res b{color:#0F172A;font-size:15px}
+.lp-res div:last-child b{color:#0F6B2F;font-size:17px}
+.lp-cta{display:block;width:100%;border:0;border-radius:14px;padding:16px;background:linear-gradient(180deg,#FACC15,#EAB308);color:#1F2937;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 8px 18px rgba(234,179,8,.35)}
+.lp-fine{font-size:10.5px;line-height:1.5;color:#64748B;margin:10px 0 0}
+.lp-sec{padding:34px 16px 6px}
+.lp-sec h2{text-align:center;font-size:23px;font-weight:800;color:#0B6B26;margin:0 0 18px}
+.lp-sub{text-align:center;color:#64748B;font-size:13.5px;line-height:1.55;margin:-8px auto 18px;max-width:340px}
+.lp-reveal{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.8,.2,1)}
+.lp-reveal.in{opacity:1;transform:none}
+/* M-PESA style confirmation animation */
+.lp-phone{width:236px;margin:0 auto;border-radius:34px;background:#0F172A;padding:9px;box-shadow:0 22px 50px rgba(15,23,42,.35)}
+.lp-screen{border-radius:26px;background:#F1F5F9;overflow:hidden;min-height:352px}
+.lp-mp-head{background:#16A34A;color:#fff;padding:14px 14px 12px;display:flex;align-items:center;justify-content:space-between}
+.lp-mp-logo{font-weight:900;letter-spacing:1.5px;font-size:15px}
+.lp-mp-head small{opacity:.85;font-size:11px}
+.lp-mp-body{padding:20px 14px;text-align:center}
+.lp-mp-ring{width:78px;height:78px;margin:6px auto 12px;position:relative}
+.lp-mp-ring i{position:absolute;inset:0;border-radius:50%;border:5px solid #D1FAE5;border-top-color:#16A34A;animation:lpSpin 1s linear infinite}
+.lp-mp-ring svg{position:absolute;inset:0;margin:auto;width:46px;height:46px;opacity:0;transform:scale(.3)}
+.lp-mp-ring.ok i{animation:none;border-color:#16A34A;background:#16A34A;transition:background .3s}
+.lp-mp-ring.ok svg{opacity:1;transform:scale(1);transition:all .45s cubic-bezier(.2,1.6,.4,1)}
+.lp-mp-st{font-size:12px;font-weight:700;color:#475569;min-height:18px}
+.lp-mp-amt{font-size:13px;color:#64748B;margin-top:6px}
+.lp-mp-amt b{display:block;font-size:30px;color:#0F172A;letter-spacing:-.5px}
+.lp-mp-bubble{margin-top:14px;text-align:left;background:#fff;border-radius:14px 14px 14px 4px;padding:11px 12px;font-size:11.5px;line-height:1.5;color:#1E293B;box-shadow:0 2px 8px rgba(15,23,42,.1);opacity:0;transform:translateY(10px);transition:all .5s ease}
+.lp-mp-bubble.show{opacity:1;transform:none}
+.lp-note{font-size:10.5px;color:#94A3B8;text-align:center;margin:14px auto 0;max-width:300px;line-height:1.5}
+/* cards, steps, lists */
+.lp-feat{background:#fff;border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 6px 20px rgba(15,23,42,.07)}
+.lp-feat h3{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:800;color:#0B6B26;margin:0 0 8px}
+.lp-feat h3 i{font-style:normal;font-size:22px}
+.lp-feat p{margin:0 0 8px;font-size:14.5px;line-height:1.55;color:#334155}
+.lp-feat ul{margin:0;padding:0;list-style:none}
+.lp-feat li{position:relative;padding-left:20px;font-size:14px;line-height:1.55;color:#475569;margin:5px 0}
+.lp-feat li:before{content:'';position:absolute;left:2px;top:8px;width:8px;height:8px;border-radius:50%;background:#FACC15}
+.lp-steps{background:#EAF6EE;margin-top:30px;padding:34px 16px 30px}
+.lp-step{display:flex;gap:14px;margin-bottom:22px}
+.lp-step>b{flex:0 0 46px;height:46px;border-radius:50%;background:#0F6B2F;color:#fff;display:grid;place-items:center;font-size:21px}
+.lp-step h4{margin:2px 0 4px;font-size:17px;font-weight:800;color:#1E293B}
+.lp-step p{margin:0;font-size:14px;line-height:1.5;color:#475569}
+.lp-list{list-style:none;margin:0;padding:0}
+.lp-list li{position:relative;padding:3px 0 3px 34px;margin-bottom:12px;font-size:15px;line-height:1.5;color:#334155}
+.lp-list li:before{content:'✓';position:absolute;left:0;top:3px;width:23px;height:23px;border-radius:50%;background:#0F6B2F;color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center}
+.lp-ex{background:#fff;border-radius:14px;padding:14px;font-size:13.5px;line-height:1.6;color:#334155;box-shadow:0 4px 14px rgba(15,23,42,.06)}
+.lp-ex b{color:#0F172A}
+.lp-trust{display:flex;flex-direction:column;align-items:center;gap:12px}
+.lp-stat{background:linear-gradient(135deg,#0B3D1E,#14803C);color:#fff;border-radius:18px;padding:18px;text-align:center;width:100%}
+.lp-stat b{display:block;font-size:26px}
+.lp-stars{color:#FACC15;letter-spacing:2px;font-size:17px}
+.lp-reviews{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;-webkit-overflow-scrolling:touch}
+.lp-rev{flex:0 0 86%;scroll-snap-align:center;background:#fff;border-radius:18px;padding:18px;box-shadow:0 6px 20px rgba(15,23,42,.08);display:flex;flex-direction:column;gap:14px}
+.lp-rev p{margin:0;font-size:14.5px;line-height:1.6;color:#334155}
+.lp-who{display:flex;align-items:center;gap:12px}
+.lp-av{width:44px;height:44px;border-radius:50%;background:#0F6B2F;color:#fff;display:grid;place-items:center;font-weight:800;object-fit:cover}
+.lp-who b{display:block;font-size:14px}
+.lp-who small{color:#64748B;font-size:12px}
+.lp-foot{background:#0B2F1A;color:#CFE5D6;margin-top:36px;padding:28px 16px 100px}
+.lp-foot h5{margin:0 0 10px;font-size:15px;color:#fff}
+.lp-foot a{color:#E7F5EB;text-decoration:none}
+.lp-foot p,.lp-foot li{font-size:13.5px;line-height:1.9;margin:0}
+.lp-foot ul{list-style:none;margin:0 0 20px;padding:0}
+.lp-legal{border-top:1px solid rgba(255,255,255,.14);padding-top:14px;font-size:11px;line-height:1.6;color:#9DBBA8}
+.lp-bar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:520px;z-index:40;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.97);box-shadow:0 -6px 22px rgba(15,23,42,.12);display:flex;gap:10px}
+.lp-bar .lp-cta{padding:14px}
+@keyframes lpSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.lp-reveal{opacity:1;transform:none;transition:none}.lp-mp-ring i{animation:none}}
 /* ---------- cinematic welcome screen ---------- */
 .sp-bg{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
 .sp-orb{position:absolute;border-radius:50%;filter:blur(64px);animation:spFloat 15s ease-in-out infinite}
@@ -726,6 +823,85 @@ async function onGoogleCredential(resp){
   } catch (err) { await SecureLoader.hide(700); authError = err.message; renderAuth(); }
 }
 
+// ---------- landing page logic: calculator, M-PESA style animation, reveal, real reviews ----------
+function loanEstimate(amount, months){
+  const r = 0.10 / 12;                         // same maths as the server: 10% per year, equal monthly instalments
+  if (!months || months < 1) return { monthly: 0, total: 0 };
+  const f = Math.pow(1 + r, months);
+  const monthly = Math.round(amount * r * f / (f - 1));
+  return { monthly: monthly, total: monthly * months };
+}
+function landingInit(root){
+  const q = (s) => root.querySelector(s);
+  const kes = (n) => 'KES ' + Number(n).toLocaleString('en-KE');
+  const amt = q('#lpAmt'), rng = q('#lpRange');
+  let months = 12, mpAmount = 50000;
+  const clamp = (v) => Math.min(500000, Math.max(1000, Math.round((Number(v) || 1000) / 500) * 500));
+  function calc(){
+    const v = clamp(rng.value), e = loanEstimate(v, months);
+    q('#lpMonthly').textContent = kes(e.monthly); q('#lpTotal').textContent = kes(e.total);
+    rng.style.setProperty('--p', ((v - 1000) / 499000 * 100) + '%'); mpAmount = v;
+  }
+  function setAmt(v){ v = clamp(v); rng.value = v; amt.value = v.toLocaleString('en-KE'); calc(); }
+  rng.addEventListener('input', () => setAmt(rng.value));
+  amt.addEventListener('input', () => { const raw = amt.value.replace(/[^\d]/g, ''); if (raw) { rng.value = clamp(raw); calc(); } });
+  amt.addEventListener('blur', () => setAmt(amt.value.replace(/[^\d]/g, '') || 1000));
+  amt.addEventListener('focus', () => amt.select());
+  q('#lpMinus').onclick = () => setAmt(Number(rng.value) - 5000);
+  q('#lpPlus').onclick = () => setAmt(Number(rng.value) + 5000);
+  root.querySelectorAll('#lpMonths button').forEach((b) => b.onclick = () => {
+    months = +b.dataset.m; root.querySelectorAll('#lpMonths button').forEach((x) => x.classList.toggle('on', x === b)); calc();
+  });
+  const ex = loanEstimate(10000, 6);
+  q('#lpExample').textContent = 'Loan of ' + kes(10000) + ' for 6 months at 10% per year. Monthly payment: ' + kes(ex.monthly) + '. Total repayment: ' + kes(ex.total) + '. Your exact amount is shown before you confirm the loan.';
+  setAmt(50000);
+
+  // M-PESA style confirmation animation (illustration)
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let run = 0, visible = false;
+  function mpPlay(){
+    const ring = q('#lpRing'), st = q('#lpMpSt'), n = q('#lpMpAmt'), msg = q('#lpMpMsg');
+    if (!ring || !document.body.contains(ring)) return;
+    const my = ++run, T = (f, ms) => setTimeout(() => { if (my === run && document.body.contains(ring)) f(); }, ms);
+    const text = () => 'Confirmed. You have received ' + kes(mpAmount) + '.00 from BIASHARA LOANS LIMITED. Thank you for choosing Biashara Boost Loans.';
+    if (reduce) { ring.classList.add('ok'); st.textContent = 'Confirmed'; n.textContent = mpAmount.toLocaleString('en-KE'); msg.textContent = text(); msg.classList.add('show'); return; }
+    ring.classList.remove('ok'); st.textContent = 'Processing…'; n.textContent = '0'; msg.classList.remove('show'); msg.textContent = '';
+    T(() => {
+      ring.classList.add('ok'); st.textContent = 'Confirmed';
+      const target = mpAmount, t0 = performance.now();
+      (function step(t){ const p = Math.min(1, (t - t0) / 900); n.textContent = Math.round(target * (1 - Math.pow(1 - p, 3))).toLocaleString('en-KE'); if (p < 1 && my === run) requestAnimationFrame(step); })(t0);
+    }, 1800);
+    T(() => { msg.textContent = text(); msg.classList.add('show'); }, 2900);
+    T(() => { if (visible) mpPlay(); }, 9800);
+  }
+
+  // reveal on scroll + start animation when the section is on screen
+  const items = root.querySelectorAll('.lp-reveal');
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add('in'); if (e.target.querySelector('#lpRing')) { visible = true; mpPlay(); } }
+      else if (e.target.querySelector('#lpRing')) { visible = false; }
+    }), { threshold: 0.25 });
+    items.forEach((i) => io.observe(i));
+  } else { items.forEach((i) => i.classList.add('in')); visible = true; mpPlay(); }
+
+  // only REAL reviews and numbers are shown: they come from /landing-content.json
+  fetch('/landing-content.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((c) => {
+    if (!c) return;
+    const stat = q('#lpStat');
+    if (stat && c.trusted_by) stat.innerHTML = '<div class="lp-stat"><b>' + esc(c.trusted_by) + '</b><div class="lp-stars">★★★★★</div><div style="font-size:12.5px;opacity:.9;margin-top:4px">' + esc(c.trusted_note || '') + '</div></div>';
+    const list = (c.testimonials || []).filter((t) => t && t.name && t.text);
+    if (list.length) {
+      q('#lpReviews').innerHTML = list.map((t) => {
+        const stars = Math.max(1, Math.min(5, Number(t.stars) || 5));
+        const photo = /^(\/assets\/|https:\/\/)/.test(t.photo || '') ? '<img class="lp-av" src="' + esc(t.photo) + '" alt="">' : '<span class="lp-av">' + esc(String(t.name).trim().charAt(0).toUpperCase()) + '</span>';
+        return '<div class="lp-rev"><div class="lp-stars">' + '★'.repeat(stars) + '</div><p>' + esc(t.text) + '</p><div class="lp-who">' + photo + '<div><b>' + esc(t.name) + '</b><small>' + esc(t.location || '') + '</small></div></div></div>';
+      }).join('');
+      q('#lpRevSec').style.display = 'block';
+    }
+  }).catch(() => {});
+}
+
 // "Licensed by CBK" trust badge. Put the official logo at /public/assets/cbk-logo.png; until then a neat "CBK" mark shows.
 function cbkBadge(){
   return '<div style="display:flex;align-items:center;gap:11px;background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:10px 13px;margin-top:22px;text-align:left;color:#0F172A;box-shadow:0 2px 8px rgba(15,23,42,.06);">'
@@ -780,25 +956,91 @@ function renderAuth(){
   }
 
   if (authScreen === 'splash') {
-    authContainer.className = 'bg-gradient';
-    authContainer.style.display = 'flex';
+    authContainer.className = 'landing-mode';
+    authContainer.style.display = 'block';
     card.innerHTML = `
-      <div class="sp-bg"><i class="sp-orb o1"></i><i class="sp-orb o2"></i><i class="sp-orb o3"></i><span class="sp-grid"></span></div>
-      <div class="sp-wrap">
-        <div class="sp-logo-wrap sp-rise"><span class="sp-halo"></span><img class="sp-logo" src="/assets/logo.png" alt="Biashara Boost Loans"></div>
-        <div class="sp-welcome sp-rise" style="animation-delay:.2s">Welcome to Biashara Boost Loans</div>
-        <div class="sp-sub sp-rise" style="animation-delay:.28s">Quick, affordable loans to help your business grow.</div>
-        <p class="sp-tag sp-rise" style="animation-delay:.36s">INSTANT | AFFORDABLE | LOANS</p>
-        <div class="sp-points sp-rise" style="animation-delay:.44s"><span>📱 Apply from your phone</span><span>🔒 Secure &amp; encrypted</span><span>🚀 Grow your business</span><span>💬 WhatsApp &amp; live chat support</span></div>
-        <div class="sp-steps sp-rise" style="animation-delay:.52s"><div class="sp-step"><b>1</b>Register</div><i class="sp-line"></i><div class="sp-step"><b>2</b>Verify your ID</div><i class="sp-line"></i><div class="sp-step"><b>3</b>Apply for a loan</div></div>
-        <div class="sp-actions">
-          <button class="btn btn-primary btn-block sp-reg sp-rise" data-go="signup" style="padding:17px;font-size:16.5px;border-radius:16px;animation-delay:.62s">Register &nbsp;→</button>
-          <button class="btn btn-outline btn-block sp-login sp-rise" data-go="signin" style="padding:16px;font-size:15.5px;margin-top:12px;border-radius:16px;animation-delay:.74s">Have An Account? Log In</button>
-        </div>
-        <div class="sp-rise" style="animation-delay:.86s">${cbkBadge()}</div>
-        <div class="sp-foot sp-rise" style="animation-delay:1s"><a href="/terms.html" target="_blank">Terms</a> &nbsp;·&nbsp; <a href="/privacy.html" target="_blank">Privacy</a></div>
+      <div class="lp">
+        <header class="lp-top"><img class="lp-brand" src="/assets/logo.png" alt="Biashara Boost Loans"><button class="lp-login" data-go="signin">Log in</button></header>
+
+        <section class="lp-hero">
+          <h1>Get a business loan of up to <b>KES 500,000</b></h1>
+          <p>Fast and secure application</p>
+          <div class="lp-card" id="lpCalc">
+            <div class="lp-card-h">Select the loan amount</div>
+            <div class="lp-row"><label for="lpAmt">Loan amount</label><div class="lp-amt"><span>KES</span><input id="lpAmt" inputmode="numeric" autocomplete="off" value="50,000"></div></div>
+            <div class="lp-slide"><button type="button" id="lpMinus" aria-label="Decrease">−</button><input type="range" id="lpRange" min="1000" max="500000" step="500" value="50000" aria-label="Loan amount"><button type="button" id="lpPlus" aria-label="Increase">+</button></div>
+            <div class="lp-ends"><span>KES 1,000</span><span>KES 500,000</span></div>
+            <div class="lp-row"><label>Repayment period</label></div>
+            <div class="lp-chips" id="lpMonths"><button type="button" data-m="1">1 mo</button><button type="button" data-m="3">3 mo</button><button type="button" data-m="6">6 mo</button><button type="button" data-m="12" class="on">12 mo</button><button type="button" data-m="24">24 mo</button></div>
+            <div class="lp-res"><div><span>Estimated monthly payment</span><b id="lpMonthly">KES 0</b></div><div><span>Estimated total repayment</span><b id="lpTotal">KES 0</b></div></div>
+            <button class="lp-cta" data-go="signup">Apply for a loan</button>
+            <p class="lp-fine">Estimate only, based on a 10% annual interest rate repaid in equal monthly instalments. Approval is not guaranteed. Your exact repayment is shown to you before you accept any loan.</p>
+          </div>
+        </section>
+
+        <section class="lp-sec lp-reveal">
+          <h2>See how it works</h2>
+          <p class="lp-sub">Once your loan is approved, you get a confirmation like this.</p>
+          <div class="lp-phone"><div class="lp-screen">
+            <div class="lp-mp-head"><span class="lp-mp-logo">M-PESA</span><small>Message</small></div>
+            <div class="lp-mp-body">
+              <div class="lp-mp-ring" id="lpRing"><i></i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+              <div class="lp-mp-st" id="lpMpSt">Processing…</div>
+              <div class="lp-mp-amt">Amount<b>KES <span id="lpMpAmt">0</span></b></div>
+              <div class="lp-mp-bubble" id="lpMpMsg"></div>
+            </div>
+          </div></div>
+          <p class="lp-note">Illustration only. It shows the kind of confirmation you can expect. It is not a real transaction. M-PESA is a trademark of Safaricom PLC.</p>
+        </section>
+
+        <section class="lp-sec lp-reveal" id="lpWhy">
+          <h2>Our advantages</h2>
+          <div class="lp-feat"><h3><i>📱</i>Simple</h3><p>Apply for your business loan from your phone, wherever you are.</p><ul><li>Register in a few minutes</li><li>Upload your documents in the app</li></ul></div>
+          <div class="lp-feat"><h3><i>🔒</i>Secure</h3><p>Your information is protected and handled under Kenyan data protection law.</p><ul><li>Encrypted connection</li><li>Your PIN, password and codes are never shared with anyone</li></ul></div>
+          <div class="lp-feat"><h3><i>💬</i>Supported</h3><p>Real people are ready to guide you.</p><ul><li>WhatsApp and live chat support</li><li>Clear guidance at every step</li></ul></div>
+        </section>
+
+        <section class="lp-steps lp-reveal">
+          <h2 style="text-align:center;font-size:23px;font-weight:800;color:#0B6B26;margin:0 0 22px">How to borrow money</h2>
+          <div class="lp-step"><b>1</b><div><h4>Register online</h4><p>Create your account with your phone number or continue with Google.</p></div></div>
+          <div class="lp-step"><b>2</b><div><h4>Verify your ID</h4><p>Upload your National ID and a selfie so we can confirm it is you.</p></div></div>
+          <div class="lp-step"><b>3</b><div><h4>Apply and get your decision</h4><p>Send your application. We review it and tell you the result in the app.</p></div></div>
+          <button class="lp-cta" data-go="signup">Apply for a loan</button>
+        </section>
+
+        <section class="lp-sec lp-reveal">
+          <h2>Loan rates and fees</h2>
+          <ul class="lp-list">
+            <li>Loan amount: KES 1,000 to KES 500,000</li>
+            <li>Repayment period: from 1 to 24 months</li>
+            <li>Interest: 10% per year, repaid in equal monthly instalments</li>
+            <li>The total cost of your loan, including any fees, is shown before you confirm</li>
+          </ul>
+          <div class="lp-ex"><b>Representative example:</b><br><span id="lpExample"></span></div>
+        </section>
+
+        <section class="lp-sec lp-reveal">
+          <h2>Licensed and trusted</h2>
+          <div class="lp-trust"><div id="lpStat" style="width:100%"></div>${cbkBadge()}</div>
+        </section>
+
+        <section class="lp-sec lp-reveal" id="lpRevSec" style="display:none">
+          <h2>Customer reviews</h2>
+          <div class="lp-reviews" id="lpReviews"></div>
+        </section>
+
+        <footer class="lp-foot">
+          <h5>Contact us</h5>
+          <ul><li>📞 <a href="tel:+254750140380">+254 750 140 380</a> (call or WhatsApp)</li><li>✉️ <a href="mailto:info@biasharaboost.co.ke">info@biasharaboost.co.ke</a></li></ul>
+          <h5>Information</h5>
+          <ul><li><a href="/terms.html" target="_blank">Terms and conditions</a></li><li><a href="/privacy.html" target="_blank">Privacy policy</a></li><li><a href="#" data-go="signin" onclick="return false">Log in</a></li></ul>
+          <div class="lp-legal">Loan approval is not guaranteed and is subject to verification and eligibility checks. Please borrow only what you can repay. Late repayment may lead to extra charges and may affect your ability to borrow in future.<br><br>© ${new Date().getFullYear()} Biashara Loans Limited. All rights reserved.</div>
+        </footer>
+
+        <div class="lp-bar"><button class="lp-cta" data-go="signup">Apply for a loan</button></div>
       </div>
     `;
+    landingInit(card);
     return;
   }
 

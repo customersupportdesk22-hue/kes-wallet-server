@@ -1,0 +1,6 @@
+{
+  "_help": "Edit this file, then redeploy. Only add things that are TRUE and that you can prove. Leave trusted_by empty until you have a verified number. Add only real customer reviews, with each customer's written permission.",
+  "trusted_by": "",
+  "trusted_note": "",
+  "testimonials": []
+}
