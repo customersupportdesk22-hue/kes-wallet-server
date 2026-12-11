@@ -1733,6 +1733,40 @@ app.get('/api/admin/lookup', auth, async (req, res) => {
   } catch(e) { res.status(500).json({ error: 'Failed' }); }
 });
 
+// Admin: verify (or reset) a customer's KYC by hand, e.g. when the customer sent their documents on WhatsApp.
+app.put('/api/admin/users/:userId/kyc', auth, async (req, res) => {
+  try {
+    const admin = await getUserById(req.userId);
+    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+    if (!ObjectId.isValid(req.params.userId)) return res.status(400).json({ error: 'Invalid customer' });
+    const action = String(req.body.action || '');
+    if (!['verify', 'reset'].includes(action)) return res.status(400).json({ error: 'Invalid action' });
+    const note = String(req.body.note || '').trim().slice(0, 200) || 'Documents received and verified on WhatsApp';
+
+    const user = await users.findOne({ _id: new ObjectId(req.params.userId) });
+    if (!user) return res.status(404).json({ error: 'Customer not found' });
+    const uid = user._id.toString();
+    const now = new Date();
+
+    if (action === 'verify') {
+      if (user.kyc_status === 'verified') return res.json({ ok: true, kyc_status: 'verified', unchanged: true });
+      // close any submission the customer left waiting, or record this manual verification
+      const pending = await kyc.updateMany({ user_id: uid, status: 'pending' }, { $set: { status: 'verified', reviewed_at: now, reviewed_by: String(admin._id), source: 'admin_manual', review_note: note } });
+      if (!pending.modifiedCount) {
+        await kyc.insertOne({ user_id: uid, full_name: user.name || '', status: 'verified', source: 'whatsapp', submitted_at: now, reviewed_at: now, reviewed_by: String(admin._id), review_note: note });
+      }
+      await users.updateOne({ _id: user._id }, {
+        $set: { kyc_status: 'verified', kyc_verified_at: now, kyc_verified_manually: { by: String(admin._id), at: now, note } }
+      });
+      notify(user.phone, '✅ KYC Approved!', 'Your identity has been verified. You can now continue in the app.', uid).catch(() => {});
+      return res.json({ ok: true, kyc_status: 'verified' });
+    }
+
+    await users.updateOne({ _id: user._id }, { $set: { kyc_status: 'unverified', kyc_verified_at: null }, $unset: { kyc_verified_manually: '' } });
+    res.json({ ok: true, kyc_status: 'unverified' });
+  } catch (e) { console.error(e); res.status(500).json({ error: 'Failed to update KYC' }); }
+});
+
 // Admin: change a customer's account number (kept unique; every change is recorded and the customer is told).
 app.put('/api/admin/users/:userId/account-number', auth, async (req, res) => {
   try {
