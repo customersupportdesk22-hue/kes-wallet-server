@@ -1684,6 +1684,7 @@ app.get('/api/admin/lookup', auth, async (req, res) => {
         { phone: norm },
         { phone: query },
         { email: query.toLowerCase() },
+        { account_number: String(query).trim() },
         { _id: ObjectId.isValid(query) ? new ObjectId(query) : null }
       ]
     });
@@ -1691,6 +1692,36 @@ app.get('/api/admin/lookup', auth, async (req, res) => {
     if (!user) return res.status(404).json({ error: 'User not found' });
     const safeUser = sanitize(user); const unlockSetting = await settings.findOne({key:'unlock_full_access'}); safeUser.unlock_full_access_visible = typeof user.unlock_offer_override === 'boolean' ? user.unlock_offer_override : unlockSetting?.enabled !== false; res.json({ user: safeUser });
   } catch(e) { res.status(500).json({ error: 'Failed' }); }
+});
+
+// Admin: change a customer's account number (kept unique; every change is recorded and the customer is told).
+app.put('/api/admin/users/:userId/account-number', auth, async (req, res) => {
+  try {
+    const admin = await getUserById(req.userId);
+    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+    if (!ObjectId.isValid(req.params.userId)) return res.status(400).json({ error: 'Invalid customer' });
+    const next = String(req.body.account_number || '').replace(/\s+/g, '');
+    if (!/^[1-9]\d{5,11}$/.test(next)) return res.status(400).json({ error: 'Account number must be 6 to 12 digits and cannot start with 0.' });
+
+    const user = await users.findOne({ _id: new ObjectId(req.params.userId) });
+    if (!user) return res.status(404).json({ error: 'Customer not found' });
+    if (user.account_number === next) return res.json({ ok: true, account_number: next, unchanged: true });
+    if (await users.findOne({ account_number: next, _id: { $ne: user._id } }, { projection: { _id: 1 } })) {
+      return res.status(409).json({ error: 'That account number is already used by another customer.' });
+    }
+
+    try {
+      await users.updateOne({ _id: user._id }, {
+        $set: { account_number: next },
+        $push: { account_number_history: { from: user.account_number || null, to: next, by: String(admin._id), at: new Date() } }
+      });
+    } catch (e) {
+      if (e && e.code === 11000) return res.status(409).json({ error: 'That account number is already used by another customer.' });
+      throw e;
+    }
+    notify(user.phone, '🔢 Account number updated', `Your account number is now ${next}.`, user._id.toString()).catch(() => {});
+    res.json({ ok: true, account_number: next });
+  } catch (e) { console.error(e); res.status(500).json({ error: 'Failed to update account number' }); }
 });
 
 app.put('/api/admin/users/:userId/feature', auth, async (req, res) => {
