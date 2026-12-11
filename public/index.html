@@ -784,6 +784,9 @@ async function resendSignupCode(){
   } catch (err) { authError = err.message; renderAuth(); }
 }
 
+// ---------- returning customers: remembered on this device (kept even after log out) ----------
+function markReturning(){ try { localStorage.setItem('bb_returning', '1'); } catch (_) {} }
+function isReturningCustomer(){ try { return !!(localStorage.getItem('bb_returning') || localStorage.getItem('bb_last_user') || localStorage.getItem('kes_token')); } catch (_) { return false; } }
 // ---------- Google sign-in (button only appears once GOOGLE_CLIENT_ID is set on the server) ----------
 let googleSignup = null, GOOGLE_CLIENT_ID = null, googleReady = false;
 function googleBlock(){
@@ -816,7 +819,7 @@ async function onGoogleCredential(resp){
       authScreen = 'signup'; authError = ''; await SecureLoader.hide(); renderAuth(); return;
     }
     TOKEN = d.token; localStorage.setItem('kes_token', TOKEN); ME = d.user;
-    localStorage.setItem('bb_last_user', JSON.stringify({ id: ME.id, name: ME.name, email: ME.email, phone: ME.phone }));
+    markReturning(), localStorage.setItem('bb_last_user', JSON.stringify({ id: ME.id, name: ME.name, email: ME.email, phone: ME.phone }));
     pinMode = localStorage.getItem('kes_pin_' + ME.id) ? 'unlock' : 'setup';
     pinBuffer = ''; pinFirst = ''; renderAuth();
     await SecureLoader.hide();
@@ -958,13 +961,14 @@ function renderAuth(){
   if (authScreen === 'splash') {
     authContainer.className = 'landing-mode';
     authContainer.style.display = 'block';
+    const ret = isReturningCustomer();
     card.innerHTML = `
       <div class="lp">
         <header class="lp-top"><img class="lp-brand" src="/assets/logo.png" alt="Biashara Boost Loans"><button class="lp-login" data-go="signin">Log in</button></header>
 
         <section class="lp-hero">
           <h1>Get a business loan of up to <b>KES 500,000</b></h1>
-          <p>Fast and secure application</p>
+          <p>${ret?'Welcome back. Sign in to continue.':'Fast and secure application'}</p>
           <div class="lp-card" id="lpCalc">
             <div class="lp-card-h">Select the loan amount</div>
             <div class="lp-row"><label for="lpAmt">Loan amount</label><div class="lp-amt"><span>KES</span><input id="lpAmt" inputmode="numeric" autocomplete="off" value="50,000"></div></div>
@@ -973,7 +977,7 @@ function renderAuth(){
             <div class="lp-row"><label>Repayment period</label></div>
             <div class="lp-chips" id="lpMonths"><button type="button" data-m="1">1 mo</button><button type="button" data-m="3">3 mo</button><button type="button" data-m="6">6 mo</button><button type="button" data-m="12" class="on">12 mo</button><button type="button" data-m="24">24 mo</button></div>
             <div class="lp-res"><div><span>Estimated monthly payment</span><b id="lpMonthly">KES 0</b></div><div><span>Estimated total repayment</span><b id="lpTotal">KES 0</b></div></div>
-            <button class="lp-cta" data-go="signup">Apply for a loan</button>
+            <button class="lp-cta" data-go="${ret?'signin':'signup'}">${ret?'Sign in':'Apply for a loan'}</button>
             <p class="lp-fine">Estimate only, based on a 10% annual interest rate repaid in equal monthly instalments. Approval is not guaranteed. Your exact repayment is shown to you before you accept any loan.</p>
           </div>
         </section>
@@ -1005,7 +1009,7 @@ function renderAuth(){
           <div class="lp-step"><b>1</b><div><h4>Register online</h4><p>Create your account with your phone number or continue with Google.</p></div></div>
           <div class="lp-step"><b>2</b><div><h4>Verify your ID</h4><p>Upload your National ID and a selfie so we can confirm it is you.</p></div></div>
           <div class="lp-step"><b>3</b><div><h4>Apply and get your decision</h4><p>Send your application. We review it and tell you the result in the app.</p></div></div>
-          <button class="lp-cta" data-go="signup">Apply for a loan</button>
+          <button class="lp-cta" data-go="${ret?'signin':'signup'}">${ret?'Sign in':'Apply for a loan'}</button>
         </section>
 
         <section class="lp-sec lp-reveal">
@@ -1037,7 +1041,7 @@ function renderAuth(){
           <div class="lp-legal">Loan approval is not guaranteed and is subject to verification and eligibility checks. Please borrow only what you can repay. Late repayment may lead to extra charges and may affect your ability to borrow in future.<br><br>© ${new Date().getFullYear()} Biashara Loans Limited. All rights reserved.</div>
         </footer>
 
-        <div class="lp-bar"><button class="lp-cta" data-go="signup">Apply for a loan</button></div>
+        <div class="lp-bar"><button class="lp-cta" data-go="${ret?'signin':'signup'}">${ret?'Sign in':'Apply for a loan'}</button></div>
       </div>
     `;
     landingInit(card);
@@ -1191,7 +1195,7 @@ $('#authCard').addEventListener('submit', async e=>{
     try {
       const data = await api('/api/login', { method:'POST', body: { email, password } });
       TOKEN = data.token; localStorage.setItem('kes_token', TOKEN); ME = data.user;
-      localStorage.setItem('bb_last_user', JSON.stringify({ id: ME.id, name: ME.name, email: ME.email, phone: ME.phone}));
+      markReturning(), localStorage.setItem('bb_last_user', JSON.stringify({ id: ME.id, name: ME.name, email: ME.email, phone: ME.phone}));
       pinMode = localStorage.getItem('kes_pin_' + ME.id) ? 'unlock' : 'setup';
       pinBuffer = ''; pinFirst = ''; renderAuth();
       await SecureLoader.hide();
@@ -1213,7 +1217,8 @@ $('#authCard').addEventListener('submit', async e=>{
     codeInfo = { sent_to: r.sent_to, resendAt: Date.now() + (r.resend_after || 60) * 1000 };
     authScreen = 'verifycode'; authError = ''; renderAuth();
   } catch (err) {
-    authError = err.message;
+    if (/already (registered|exists)/i.test(err.message || '')) { markReturning(); authScreen = 'signin'; authError = 'You already have an account with these details. Please sign in.'; }
+    else authError = err.message;
     renderAuth();
   }
 });
@@ -1277,7 +1282,7 @@ $('#authCard').addEventListener('submit', async e=>{
     TOKEN = data.token; 
     localStorage.setItem('kes_token', TOKEN); 
     ME = data.user;
-    localStorage.setItem('bb_last_user', JSON.stringify({ id: ME.id, name: ME.name, email: ME.email, phone: ME.phone}));
+    markReturning(), localStorage.setItem('bb_last_user', JSON.stringify({ id: ME.id, name: ME.name, email: ME.email, phone: ME.phone}));
     
     showSuccess('Congratulations 🎉', 'Your account has been created successfully!');
     
@@ -1288,7 +1293,8 @@ $('#authCard').addEventListener('submit', async e=>{
     renderAuth();
 
   } catch (err) {
-    authError = err.message; 
+    if (/already (registered|exists)/i.test(err.message || '')) { markReturning(); authScreen = 'signin'; authError = 'You already have an account with these details. Please sign in.'; }
+    else authError = err.message;
     renderAuth();
   }
 });
@@ -1302,7 +1308,7 @@ async function submitOtp(email) {
   try {
     const data = await api('/api/auth/verify-otp', { method: 'POST', body: { email, otp } });
     TOKEN = data.token; localStorage.setItem('kes_token', TOKEN); ME = data.user;
-    localStorage.setItem('bb_last_user', JSON.stringify({ id: ME.id, name: ME.name, email: ME.email, phone: ME.phone}));
+    markReturning(), localStorage.setItem('bb_last_user', JSON.stringify({ id: ME.id, name: ME.name, email: ME.email, phone: ME.phone}));
     closeModal();
     toast('Email verified!', 'ok');
     pinMode = 'setup'; pinBuffer = ''; pinFirst = '';
@@ -2510,7 +2516,7 @@ if (applyForm) {
           try {
         var r = await api('/api/loans/apply', { method: 'POST', body: payload });
         await SendBox.hide();
-        if (r.ok) {
+        if (r.ok) { markReturning(); try { localStorage.setItem('bb_applied', '1'); } catch (_) {}
           if (ME && ME.kyc_status !== 'verified' && ME.kyc_status !== 'approved') {
               window.pendingLoanAmount = payload.amount;
               window.pendingKycName = payload.fullName || current().name || '';
@@ -2935,6 +2941,7 @@ function doLogout(){
 }
 
 async function enterApp(){
+  markReturning();
   $('#auth').style.display='none'; $('#app').classList.add('on');
   try {
     const [r, t, l] = await Promise.all([

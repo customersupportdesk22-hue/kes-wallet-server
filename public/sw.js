@@ -2,7 +2,7 @@
 // broadcast every notification to ALL subscribers.
 
 // --- YOUR EXISTING PWA CACHE CODE ---
-const CACHE_NAME = 'biashara-v62'; // Bumped: new landing page, calculator, reviews
+const CACHE_NAME = 'biashara-v63'; // Bumped: returning customers see Sign in
 const URLS_TO_CACHE = [
   '/',
   '/index.html',
