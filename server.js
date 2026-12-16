@@ -295,6 +295,7 @@ async function connectDB() {
   kyc = db.collection('kyc');
   settings = db.collection('settings');
   signupCodes = db.collection('signup_codes');
+  walletDeposits = db.collection('wallet_deposits');
   await signupCodes.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 });
   await signupCodes.createIndex({ phone: 1 }, { unique: true });
 
@@ -314,6 +315,9 @@ async function connectDB() {
   await notifications.createIndex({ user_id: 1, read: 1 });
   await kyc.createIndex({ user_id: 1 });
   await kyc.createIndex({ status: 1, created_at: -1 });
+  await walletDeposits.createIndex({ user_id: 1, created_at: -1 });
+  await walletDeposits.createIndex({ reference: 1 }, { unique: true });
+  await walletDeposits.createIndex({ checkout_id: 1 }, { sparse: true });
   console.log('MongoDB connected');
 }
 
