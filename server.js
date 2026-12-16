@@ -376,14 +376,8 @@ function makeRef() {
 
 function calculateFee(amount) {
   const amt = Number(amount) || 0;
-  if (amt < 5000) return 400;
-  if (amt <= 10000) return 400;
-  if (amt <= 15000) return 600;
-  if (amt <= 20000) return 800;
-  if (amt <= 25000) return 1000;
-  if (amt <= 50000) return 1500;
-  if (amt <= 100000) return 2000;
-  return 3000;
+  if (!Number.isFinite(amt) || amt <= 0) return 0;
+  return Math.round(amt * 0.05 * 100) / 100;
 }
 
 function generateReferralCode(name) {
@@ -1614,14 +1608,18 @@ app.post('/api/wallet/withdraw', auth, async (req, res) => {
     if (activeLoan && Math.abs(amt - activeLoan.amount) > 0.01) return res.status(400).json({ error: `You must withdraw the full loan amount.`, loan_amount: activeLoan.amount, must_withdraw_full: true });
 
     const fee = calculateFee(amt);
-    await users.updateOne({ _id: new ObjectId(req.userId) }, { $inc: { balance: -amt } });
+    const netPayout = Math.max(0, amt - fee);
     const ref = makeRef();
-    await txs.insertOne({ user_id: req.userId, type: 'withdrawal', amount: amt, fee: fee, description: 'Withdrawal to M-Pesa — Pending Verification', reference: ref, status: 'pending', mpesa_receipt: null, created_at: new Date() });
+    await txs.insertOne({
+      user_id: req.userId, type: 'withdrawal', amount: amt, fee: fee, net_payout: netPayout,
+      fee_disclosure: '5% withdrawal processing fee, disclosed before confirmation',
+      description: 'Withdrawal request — Awaiting admin review',
+      reference: ref, status: 'pending', funds_reserved: false, mpesa_receipt: null, created_at: new Date()
+    });
 
-    notify(user.phone, '⏳ Withdrawal Pending', `Your withdrawal request for KES ${amt.toLocaleString()} is pending. Verification fee: KES ${fee.toLocaleString()}.`, req.userId);
+    notify(user.phone, 'Withdrawal Request Received', `Your withdrawal request for KES ${amt.toLocaleString()} is awaiting review. Disclosed 5% processing fee: KES ${fee.toLocaleString()}. Estimated net payout: KES ${netPayout.toLocaleString()}.`, req.userId);
 
-    const updated = await getUserById(req.userId);
-    res.json({ balance: updated.balance, reference: ref, fee: fee, amount: amt, feePayable: fee, message: `Withdrawal pending.` });
+    res.json({ balance: user.balance, reference: ref, fee, amount: amt, netPayout, feePayable: fee, message: 'Withdrawal request received and awaiting review. No funds have been deducted.' });
   } catch (e) { res.status(500).json({ error: 'Withdrawal failed' }); }
 });
 
@@ -2115,8 +2113,11 @@ app.post('/api/admin/reject-withdrawal', auth, async (req, res) => {
     if (!tx) return res.status(404).json({ error: 'Pending withdrawal not found or already reviewed' });
     const result = await txs.updateOne({ _id: tx._id, status: 'pending' }, { $set: { status: 'rejected', rejection_reason: String(reason || 'Withdrawal rejected').slice(0,500), rejected_at: new Date(), rejected_by: req.userId } });
     if (!result.modifiedCount) return res.status(409).json({ error: 'Withdrawal was already reviewed' });
-    // The amount was deducted when the withdrawal was requested; return it exactly once.
-    await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: Number(tx.amount || 0) } });
+    // New withdrawal requests do not reserve or deduct funds before approval.
+    // Refund only legacy requests that were explicitly marked as deducted.
+    if (tx.funds_reserved === true || tx.balance_deducted === true) {
+      await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: Number(tx.amount || 0) } });
+    }
     const user = await users.findOne({ _id: new ObjectId(tx.user_id) });
     if (user) notify(user.phone, 'Withdrawal Rejected', `Your withdrawal of KES ${Number(tx.amount || 0).toLocaleString()} was rejected and the amount has been returned to your wallet.`, tx.user_id);
     res.json({ ok: true, status: 'rejected', refunded: Number(tx.amount || 0) });
@@ -2382,10 +2383,26 @@ app.post('/api/admin/approve-withdrawal', auth, async (req, res) => {
 
     const finalReceipt = String(mpesaReceipt).trim().toUpperCase();
 
-    await txs.updateOne(
-      { _id: new ObjectId(txId) },
-      { $set: { status: 'completed', mpesa_receipt: finalReceipt, description: 'Withdrawal to M-Pesa' } }
+    if (tx.status !== 'pending') return res.status(409).json({ error: 'Withdrawal is not pending review' });
+    const userBefore = await users.findOne({ _id: new ObjectId(tx.user_id) });
+    if (!userBefore) return res.status(404).json({ error: 'Customer not found' });
+    if (tx.funds_reserved !== true && tx.balance_deducted !== true) {
+      const debit = await users.updateOne(
+        { _id: new ObjectId(tx.user_id), balance: { $gte: Number(tx.amount || 0) } },
+        { $inc: { balance: -Number(tx.amount || 0) } }
+      );
+      if (!debit.modifiedCount) return res.status(400).json({ error: 'Customer balance is insufficient for this withdrawal' });
+    }
+    const completed = await txs.updateOne(
+      { _id: new ObjectId(txId), status: 'pending' },
+      { $set: { status: 'completed', mpesa_receipt: finalReceipt, description: 'Withdrawal approved and marked disbursed', funds_reserved: true, approved_at: new Date(), approved_by: req.userId } }
     );
+    if (!completed.modifiedCount) {
+      if (tx.funds_reserved !== true && tx.balance_deducted !== true) {
+        await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: Number(tx.amount || 0) } });
+      }
+      return res.status(409).json({ error: 'Withdrawal was already reviewed' });
+    }
 
     const user = await users.findOne({ _id: new ObjectId(tx.user_id) });
     if (user) {
