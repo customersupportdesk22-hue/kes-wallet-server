@@ -2272,7 +2272,7 @@ app.get('/api/admin/pending-withdrawals', auth, async (req, res) => {
     if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
 
     const pending = await txs.aggregate([
-      { $match: { type: 'withdrawal', status: 'pending' } },
+      { $match: { type: 'withdrawal', status: { $in: ['pending', 'processing'] } } },
       { $sort: { created_at: -1 } },
       {
         $lookup: {
@@ -2291,6 +2291,7 @@ app.get('/api/admin/pending-withdrawals', auth, async (req, res) => {
 
     const items = pending.map(t => ({
       id: t._id.toString(),
+      status: t.status,
       amount: t.amount,
       fee: t.fee || calculateFee(t.amount),
       net_payout: Number.isFinite(Number(t.net_payout)) ? Number(t.net_payout) : Math.max(0, Number(t.amount || 0) - (t.fee || calculateFee(t.amount))),
@@ -2435,6 +2436,8 @@ app.post('/api/admin/approve-withdrawal', auth, async (req, res) => {
     const fee = Number.isFinite(Number(tx.fee)) ? Number(tx.fee) : calculateFee(gross);
     const netPayout = Math.max(0, Math.round(gross - fee));
     const phone = tx.mpesa_phone || customer.withdrawal_mpesa_number || customer.phone;
+    // Validate configuration before reserving customer funds.
+    lipawinHeaders();
     if (netPayout < 10) return res.status(400).json({ error: 'Net payout is below Lipawin minimum of KES 10.' });
 
     // Reserve the gross withdrawal amount once, before initiating an external payout.
@@ -2486,7 +2489,7 @@ app.post('/api/admin/approve-withdrawal', auth, async (req, res) => {
         { _id: tx._id, status: { $in: ['pending', 'processing'] } },
         { $set: { status: 'failed', lipawin_reference: tx.reference || providerRef, lipawin_payout_ref: providerRef, lipawin_status: payout.status, description: 'Lipawin payout failed; reserved wallet funds returned', failed_at: new Date() } }
       );
-      if (failed.modifiedCount && (tx.funds_reserved === true || tx.balance_deducted === true || !wasAlreadyDebited)) {
+      if (failed.modifiedCount) {
         await users.updateOne({ _id: customer._id }, { $inc: { balance: gross } });
       }
       return res.json({ ok: true, status: payout.status, refunded: !!failed.modifiedCount });
