@@ -1639,12 +1639,6 @@ app.post('/api/wallet/withdraw', auth, async (req, res) => {
     const user = await getUserById(req.userId);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
-    if (!user.wallet_activated) {
-      let fee = 500;
-      try { const d = await settings.findOne({ key: 'deposit' }); if (d && Number(d.activationFee) > 0) fee = Number(d.activationFee); } catch (_) {}
-      return res.status(403).json({ error: 'Please activate your wallet by paying the KES ' + fee.toLocaleString('en-KE') + ' KCB fee.' });
-    }
-
     if (user.balance < amt) return res.status(400).json({ error: 'Insufficient balance' });
 
     const existingPending = await txs.findOne({ user_id: req.userId, type: 'withdrawal', status: 'pending' });
