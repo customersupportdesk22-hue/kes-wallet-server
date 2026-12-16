@@ -2755,25 +2755,25 @@ async function onWithdraw(e){
   }
 
   const fee = Math.round(amt * 0.05 * 100) / 100;
-  const net = Math.max(0, Math.round(amt - fee));
+  const net = amt;
   openModal(`<div style="text-align:center;padding:28px"><div class="spinner" style="margin:0 auto;width:30px;height:30px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin 1s linear infinite"></div><p style="margin-top:12px;color:var(--muted)">Submitting your withdrawal request…</p></div>`);
 
   try {
     const result = await api('/api/wallet/withdraw', { method: 'POST', body: { amount: amt } });
     const actualFee = Number(result.fee ?? fee);
-    const actualNet = Number(result.netPayout ?? Math.max(0, Math.round(amt - actualFee)));
+    const actualNet = Number(result.netPayout ?? amt);
     openModal(`
       <div style="text-align:center;padding:8px 2px">
         <div class="modal-ico ok" style="margin:0 auto 16px;background:#E0F2FE;color:#0369A1"><i data-lucide="clock-3" style="width:30px;height:30px"></i></div>
         <h3 style="font-size:21px;font-weight:850;margin-bottom:8px">Withdrawal request received</h3>
-        <p style="font-size:13px;color:var(--muted);line-height:1.55;margin-bottom:16px">Your request is waiting for review. Once approved, Lipawin will send the net amount to your registered M-Pesa number.</p>
+        <p style="font-size:13px;color:var(--muted);line-height:1.55;margin-bottom:16px">Your request is waiting for review. Once approved, the full requested amount will be sent manually to your registered M-Pesa number.</p>
         <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:14px;text-align:left">
           <div style="display:flex;justify-content:space-between;margin:7px 0;font-size:13px"><span>Requested amount</span><b>KES ${Number(result.amount||amt).toLocaleString('en-KE')}</b></div>
-          <div style="display:flex;justify-content:space-between;margin:7px 0;font-size:13px"><span>Disclosed 5% processing fee</span><b>KES ${actualFee.toLocaleString('en-KE')}</b></div>
-          <div style="display:flex;justify-content:space-between;margin:10px 0 2px;padding-top:10px;border-top:1px solid var(--border);font-size:14px"><span>Estimated M-Pesa payout</span><b style="color:var(--secondary)">KES ${actualNet.toLocaleString('en-KE')}</b></div>
+          <div style="display:flex;justify-content:space-between;margin:7px 0;font-size:13px"><span>Separate 5% estimate (not deducted)</span><b>KES ${actualFee.toLocaleString('en-KE')}</b></div>
+          <div style="display:flex;justify-content:space-between;margin:10px 0 2px;padding-top:10px;border-top:1px solid var(--border);font-size:14px"><span>Full M-Pesa payout</span><b style="color:var(--secondary)">KES ${actualNet.toLocaleString('en-KE')}</b></div>
           <div style="font-size:11px;color:var(--muted);margin-top:8px">Reference: ${String(result.reference||'').replace(/[&<>"]/g,'')}</div>
         </div>
-        <div style="margin-top:13px;padding:11px;border-radius:10px;background:var(--surface-2);font-size:12px;color:var(--muted);line-height:1.5">No advance payment is required. Never share your M-Pesa PIN or one-time codes. The fee is deducted from the approved payout, not collected separately.</div>
+        <div style="margin-top:13px;padding:11px;border-radius:10px;background:var(--surface-2);font-size:12px;color:var(--muted);line-height:1.5">No advance payment is required. The 5% figure is displayed separately for transparency only; it is not deducted from your payout and is not a condition of receiving an approved loan. Never share your M-Pesa PIN or one-time codes.</div>
         <button class="btn btn-primary btn-block" style="margin-top:16px" onclick="closeModal()">Done</button>
       </div>
     `);
