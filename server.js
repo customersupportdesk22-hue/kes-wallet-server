@@ -2388,7 +2388,7 @@ app.post('/api/admin/approve-withdrawal', auth, async (req, res) => {
     const netPayout = Math.max(0, Math.round(gross - fee));
     const phone = tx.mpesa_phone || customer.withdrawal_mpesa_number || customer.phone;
     const payoutPhone = normalizePhone(phone);
-    if (!/^254(7|1)\\d{8}$/.test(payoutPhone)) return res.status(400).json({ error: 'Save a valid Kenyan M-Pesa payout number before approval.' });
+    if (!/^254(7|1)\d{8}$/.test(payoutPhone)) return res.status(400).json({ error: 'Save a valid Kenyan M-Pesa payout number before approval.' });
     // Validate configuration before reserving customer funds.
     lipawinHeaders();
     if (netPayout < 10) return res.status(400).json({ error: 'Net payout is below Lipawin minimum of KES 10.' });
