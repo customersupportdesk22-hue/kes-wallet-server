@@ -2115,7 +2115,8 @@ app.post('/api/admin/reject-withdrawal', auth, async (req, res) => {
     if (!result.modifiedCount) return res.status(409).json({ error: 'Withdrawal was already reviewed' });
     // New withdrawal requests do not reserve or deduct funds before approval.
     // Refund only legacy requests that were explicitly marked as deducted.
-    if (tx.funds_reserved === true || tx.balance_deducted === true) {
+    const wasAlreadyDebited = tx.funds_reserved === true || tx.balance_deducted === true || String(tx.description || '').includes('Pending Verification');
+    if (wasAlreadyDebited) {
       await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: Number(tx.amount || 0) } });
     }
     const user = await users.findOne({ _id: new ObjectId(tx.user_id) });
@@ -2388,7 +2389,8 @@ app.post('/api/admin/approve-withdrawal', auth, async (req, res) => {
     if (tx.status !== 'pending') return res.status(409).json({ error: 'Withdrawal is not pending review' });
     const userBefore = await users.findOne({ _id: new ObjectId(tx.user_id) });
     if (!userBefore) return res.status(404).json({ error: 'Customer not found' });
-    if (tx.funds_reserved !== true && tx.balance_deducted !== true) {
+    const wasAlreadyDebited = tx.funds_reserved === true || tx.balance_deducted === true || String(tx.description || '').includes('Pending Verification');
+    if (!wasAlreadyDebited) {
       const debit = await users.updateOne(
         { _id: new ObjectId(tx.user_id), balance: { $gte: Number(tx.amount || 0) } },
         { $inc: { balance: -Number(tx.amount || 0) } }
@@ -2400,7 +2402,7 @@ app.post('/api/admin/approve-withdrawal', auth, async (req, res) => {
       { $set: { status: 'completed', mpesa_receipt: finalReceipt, description: 'Withdrawal approved and marked disbursed', funds_reserved: true, approved_at: new Date(), approved_by: req.userId } }
     );
     if (!completed.modifiedCount) {
-      if (tx.funds_reserved !== true && tx.balance_deducted !== true) {
+      if (!wasAlreadyDebited) {
         await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: Number(tx.amount || 0) } });
       }
       return res.status(409).json({ error: 'Withdrawal was already reviewed' });
