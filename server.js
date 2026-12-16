@@ -282,6 +282,52 @@ async function checkHashPayStatus(checkoutId) {
   return await res.json();
 }
 
+// Lipawin M-Pesa B2C payout. Credentials stay on the server; never expose them to the browser.
+function lipawinHeaders() {
+  const apiKey = process.env.LIPAWIN_API_KEY;
+  const payoutSecret = process.env.LIPAWIN_PAYOUT_SECRET;
+  if (!apiKey || !payoutSecret) throw new Error('Lipawin payout is not configured. Add LIPAWIN_API_KEY and LIPAWIN_PAYOUT_SECRET in Render.');
+  return { 'Content-Type': 'application/json', 'X-Api-Key': apiKey, 'X-Payout-Secret': payoutSecret };
+}
+
+async function createLipawinPayout({ phone, amount, reference }) {
+  const cleanPhone = normalizePhone(phone);
+  if (!/^254(7|1)\\d{8}$/.test(cleanPhone)) throw new Error('Customer has no valid Kenyan M-Pesa payout number.');
+  const payoutAmount = Math.round(Number(amount));
+  if (!Number.isFinite(payoutAmount) || payoutAmount < 10) throw new Error('Net payout must be at least KES 10.');
+  const response = await fetch('https://lipawin.com/api/payout.php', {
+    method: 'POST',
+    headers: lipawinHeaders(),
+    body: JSON.stringify({
+      phone: cleanPhone,
+      amount: payoutAmount,
+      reference: String(reference).slice(0, 64),
+      description: 'KES Wallet approved withdrawal'
+    })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.success !== true) {
+    const error = new Error(data.error || data.message || 'Lipawin payout request failed');
+    error.providerStatus = response.status;
+    throw error;
+  }
+  return data.payout || data;
+}
+
+async function getLipawinPayout(reference) {
+  const response = await fetch('https://lipawin.com/api/payout.php?reference=' + encodeURIComponent(String(reference)), {
+    method: 'GET',
+    headers: lipawinHeaders()
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.success !== true) {
+    const error = new Error(data.error || data.message || 'Could not check Lipawin payout status');
+    error.providerStatus = response.status;
+    throw error;
+  }
+  return data.payout || data;
+}
+
 let db, users, txs, loans, notifications, kyc, settings, signupCodes;
 
 async function connectDB() {
@@ -2374,51 +2420,85 @@ app.post('/api/admin/approve-withdrawal', auth, async (req, res) => {
     const admin = await getUserById(req.userId);
     if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
 
-    const { txId, mpesaReceipt } = req.body;
-    if (!txId) return res.status(400).json({ error: 'Missing transaction ID' });
-    if (!/^[A-Z0-9]{10}$/.test(String(mpesaReceipt || '').trim().toUpperCase())) {
-      return res.status(400).json({ error: 'Enter the real 10-character M-Pesa receipt code from the payment SMS' });
-    }
+    const { txId } = req.body;
+    if (!txId || !ObjectId.isValid(txId)) return res.status(400).json({ error: 'Missing or invalid transaction ID' });
 
     const tx = await txs.findOne({ _id: new ObjectId(txId), type: 'withdrawal' });
-    if (!tx) return res.status(404).json({ error: 'Transaction not found' });
-    if (tx.status === 'completed') return res.status(400).json({ error: 'Already completed' });
+    if (!tx) return res.status(404).json({ error: 'Withdrawal not found' });
+    if (tx.status === 'completed') return res.json({ ok: true, status: 'Success', receipt: tx.mpesa_receipt || null, already_completed: true });
+    if (!['pending', 'processing'].includes(tx.status)) return res.status(409).json({ error: 'Withdrawal is not awaiting payout' });
 
-    const finalReceipt = String(mpesaReceipt).trim().toUpperCase();
+    const customer = await users.findOne({ _id: new ObjectId(tx.user_id) });
+    if (!customer) return res.status(404).json({ error: 'Customer not found' });
 
-    if (tx.status !== 'pending') return res.status(409).json({ error: 'Withdrawal is not pending review' });
-    const userBefore = await users.findOne({ _id: new ObjectId(tx.user_id) });
-    if (!userBefore) return res.status(404).json({ error: 'Customer not found' });
+    const gross = Number(tx.amount || 0);
+    const fee = Number.isFinite(Number(tx.fee)) ? Number(tx.fee) : calculateFee(gross);
+    const netPayout = Math.max(0, Math.round(gross - fee));
+    const phone = tx.mpesa_phone || customer.withdrawal_mpesa_number || customer.phone;
+    if (netPayout < 10) return res.status(400).json({ error: 'Net payout is below Lipawin minimum of KES 10.' });
+
+    // Reserve the gross withdrawal amount once, before initiating an external payout.
     const wasAlreadyDebited = tx.funds_reserved === true || tx.balance_deducted === true || String(tx.description || '').includes('Pending Verification');
     if (!wasAlreadyDebited) {
       const debit = await users.updateOne(
-        { _id: new ObjectId(tx.user_id), balance: { $gte: Number(tx.amount || 0) } },
-        { $inc: { balance: -Number(tx.amount || 0) } }
+        { _id: customer._id, balance: { $gte: gross } },
+        { $inc: { balance: -gross } }
       );
-      if (!debit.modifiedCount) return res.status(400).json({ error: 'Customer balance is insufficient for this withdrawal' });
+      if (!debit.modifiedCount) return res.status(400).json({ error: 'Customer balance is insufficient for this withdrawal.' });
+      await txs.updateOne({ _id: tx._id, status: 'pending' }, {
+        $set: { funds_reserved: true, balance_deducted: true, fee, net_payout: netPayout, payout_phone: normalizePhone(phone), payout_reserved_at: new Date() }
+      });
     }
-    const completed = await txs.updateOne(
-      { _id: new ObjectId(txId), status: 'pending' },
-      { $set: { status: 'completed', mpesa_receipt: finalReceipt, description: 'Withdrawal approved and marked disbursed', funds_reserved: true, approved_at: new Date(), approved_by: req.userId } }
-    );
-    if (!completed.modifiedCount) {
-      if (!wasAlreadyDebited) {
-        await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: Number(tx.amount || 0) } });
+
+    let payout;
+    try {
+      // Reuse the same reference on retries: Lipawin documents this as idempotent.
+      payout = tx.lipawin_reference
+        ? await getLipawinPayout(tx.lipawin_reference)
+        : await createLipawinPayout({ phone, amount: netPayout, reference: tx.reference || ('WD' + tx._id.toString()) });
+    } catch (providerError) {
+      // Keep the reserved amount while the provider outcome is uncertain; retrying with the
+      // same reference is safe and avoids accidentally paying twice or releasing reserved funds.
+      await txs.updateOne({ _id: tx._id }, {
+        $set: { status: 'processing', fee, net_payout: netPayout, payout_phone: normalizePhone(phone), payout_error: providerError.message, payout_last_checked_at: new Date() }
+      });
+      return res.status(502).json({ error: 'Lipawin could not confirm the payout request. Funds remain reserved. Tap Check status again; do not create a second withdrawal.', status: 'Unknown' });
+    }
+
+    const providerStatus = String(payout.status || '').toLowerCase();
+    const providerRef = payout.payout_ref || payout.ref || tx.lipawin_reference || tx.reference;
+    const receipt = payout.mpesa_receipt || null;
+
+    if (providerStatus === 'success') {
+      const completed = await txs.updateOne(
+        { _id: tx._id, status: { $in: ['pending', 'processing'] } },
+        { $set: { status: 'completed', fee, net_payout: netPayout, lipawin_reference: tx.reference || providerRef, lipawin_payout_ref: providerRef, lipawin_status: payout.status, mpesa_receipt: receipt, description: 'Lipawin M-Pesa payout confirmed', approved_at: new Date(), approved_by: req.userId, completed_at: new Date() } }
+      );
+      if (completed.modifiedCount) {
+        await sendSMS(customer.phone, `KES Wallet: Your withdrawal payout of KES ${netPayout.toLocaleString()} has been confirmed. M-Pesa receipt: ${receipt || 'See your M-Pesa message'}.`).catch(() => {});
+        notify(customer.phone, 'Withdrawal paid', `KES ${netPayout.toLocaleString()} was sent to your M-Pesa. Disclosed processing fee: KES ${fee.toLocaleString()}.`, tx.user_id).catch(() => {});
       }
-      return res.status(409).json({ error: 'Withdrawal was already reviewed' });
+      return res.json({ ok: true, status: 'Success', receipt, net_payout: netPayout, fee });
     }
 
-    const user = await users.findOne({ _id: new ObjectId(tx.user_id) });
-    if (user) {
-      await sendSMS(user.phone, `BIASHARA LOANS: KES ${tx.amount.toLocaleString()} has been disbursed to your wallet. Log in to confirm receipt and check repayment details.`);
-
-      notify(user.phone, '✅ Withdrawal Complete', `Your withdrawal of KES ${tx.amount.toLocaleString()} has been sent. Receipt: ${finalReceipt}`, tx.user_id);
+    if (['failed', 'timeout', 'cancelled', 'expired'].includes(providerStatus)) {
+      const failed = await txs.updateOne(
+        { _id: tx._id, status: { $in: ['pending', 'processing'] } },
+        { $set: { status: 'failed', lipawin_reference: tx.reference || providerRef, lipawin_payout_ref: providerRef, lipawin_status: payout.status, description: 'Lipawin payout failed; reserved wallet funds returned', failed_at: new Date() } }
+      );
+      if (failed.modifiedCount && (tx.funds_reserved === true || tx.balance_deducted === true || !wasAlreadyDebited)) {
+        await users.updateOne({ _id: customer._id }, { $inc: { balance: gross } });
+      }
+      return res.json({ ok: true, status: payout.status, refunded: !!failed.modifiedCount });
     }
 
-    res.json({ ok: true, receipt: finalReceipt });
+    await txs.updateOne({ _id: tx._id }, {
+      $set: { status: 'processing', fee, net_payout: netPayout, lipawin_reference: tx.reference || providerRef, lipawin_payout_ref: providerRef, lipawin_status: payout.status || 'Pending', payout_last_checked_at: new Date(), description: 'Lipawin M-Pesa payout processing' }
+    });
+    res.json({ ok: true, status: payout.status || 'Pending', net_payout: netPayout, fee, message: 'Payout is still processing. Tap Approve / Check status again to refresh.' });
   } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: 'Approval failed' });
+    console.error('Lipawin withdrawal approval error:', e);
+    res.status(500).json({ error: 'Could not process withdrawal approval.' });
   }
 });
 
