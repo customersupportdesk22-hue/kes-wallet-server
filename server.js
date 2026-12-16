@@ -1604,7 +1604,7 @@ app.post('/api/wallet/withdraw', auth, async (req, res) => {
     if (activeLoan && Math.abs(amt - activeLoan.amount) > 0.01) return res.status(400).json({ error: `You must withdraw the full loan amount.`, loan_amount: activeLoan.amount, must_withdraw_full: true });
 
     const fee = calculateFee(amt);
-    const netPayout = Math.max(0, amt - fee);
+    const netPayout = amt; // Keep the full approved amount payable; the 5% figure is informational only.
     const ref = makeRef();
     await txs.insertOne({
       user_id: req.userId, type: 'withdrawal', amount: amt, fee: fee, net_payout: netPayout,
