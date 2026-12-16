@@ -282,7 +282,7 @@ async function checkHashPayStatus(checkoutId) {
   return await res.json();
 }
 
-let db, users, txs, loans, notifications, kyc, settings, signupCodes;
+let db, users, txs, loans, notifications, kyc, settings, signupCodes, walletDeposits;
 
 async function connectDB() {
   const client = new MongoClient(MONGODB_URI);
