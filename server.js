@@ -1696,6 +1696,45 @@ app.put('/api/admin/settings/deposit', auth, async (req, res) => {
   } catch(e) { res.status(500).json({ error: 'Failed' }); }
 });
 
+
+/* Admin-controlled withdrawal destinations. Defaults preserve all existing options. */
+const WITHDRAWAL_METHOD_IDS = ['ncba','choice','branch','ecobank','absa','sasapay','postapay','konnect','yea'];
+const DEFAULT_WITHDRAWAL_METHODS = Object.fromEntries(WITHDRAWAL_METHOD_IDS.map(id => [id, true]));
+
+app.get('/api/settings/withdrawal-options', async (req, res) => {
+  try {
+    const doc = await settings.findOne({ key: 'withdrawal_options' });
+    const methods = { ...DEFAULT_WITHDRAWAL_METHODS, ...(doc && doc.methods && typeof doc.methods === 'object' ? doc.methods : {}) };
+    res.json({ methods });
+  } catch (e) { res.status(500).json({ error: 'Failed to load withdrawal options' }); }
+});
+
+app.get('/api/admin/settings/withdrawal-options', auth, async (req, res) => {
+  try {
+    const admin = await getUserById(req.userId);
+    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+    const doc = await settings.findOne({ key: 'withdrawal_options' });
+    res.json({ methods: { ...DEFAULT_WITHDRAWAL_METHODS, ...(doc?.methods || {}) } });
+  } catch (e) { res.status(500).json({ error: 'Failed to load withdrawal options' }); }
+});
+
+app.put('/api/admin/settings/withdrawal-options', auth, async (req, res) => {
+  try {
+    const admin = await getUserById(req.userId);
+    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+    const input = req.body.methods;
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return res.status(400).json({ error: 'Invalid withdrawal settings' });
+    const methods = {};
+    for (const id of WITHDRAWAL_METHOD_IDS) methods[id] = input[id] !== false;
+    await settings.updateOne(
+      { key: 'withdrawal_options' },
+      { $set: { methods, updated_at: new Date(), updated_by: String(admin._id) } },
+      { upsert: true }
+    );
+    res.json({ ok: true, methods });
+  } catch (e) { res.status(500).json({ error: 'Failed to save withdrawal options' }); }
+});
+
 app.get('/api/admin/settings/unlock-offer', auth, async (req, res) => {
   try { const admin=await getUserById(req.userId); if(!admin||admin.role!=='admin')return res.status(403).json({error:'Admins only'}); const doc=await settings.findOne({key:'unlock_full_access'}); res.json({enabled:doc?.enabled!==false}); }
   catch(e){res.status(500).json({error:'Failed to load setting'});}
