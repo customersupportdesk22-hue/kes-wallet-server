@@ -2348,6 +2348,41 @@ function viewDeposit(){
     openWhatsApp(message);
   }
 
+  async function onBankChosen(bankName) {
+    try {
+      const response = await fetch('/api/wallet/select-bank', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + localStorage.getItem('token') },
+        body: JSON.stringify({ bank: bankName })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) throw new Error(data.error || 'Could not save bank');
+      const msg = encodeURIComponent(`Hello, I want to open a ${bankName} account for my Biashara Loans withdrawal. My name is ${localStorage.getItem('userName') || ''}.`);
+      window.open(`https://wa.me/254750140380?text=${msg}`, '_blank');
+    } catch (e) {
+      toast('Could not save bank. Please try again.');
+    }
+  }
+
+  async function handleWithdrawTap() {
+    const headers = { 'Authorization': 'Bearer ' + localStorage.getItem('token'), 'Content-Type': 'application/json' };
+    try {
+      const response = await fetch('/api/me', { headers });
+      const payload = await response.json();
+      if (!response.ok || !payload.user) throw new Error('Could not load account');
+      ME = payload.user;
+      if (!ME.bank_opened) {
+        if (typeof navigate === 'function') navigate('withdraw');
+        else { view = 'withdraw'; renderView(); }
+        return;
+      }
+      if (typeof navigate === 'function') navigate('withdraw');
+      else { view = 'withdraw'; renderView(); }
+    } catch (e) {
+      toast('Could not load account. Try again.');
+    }
+  }
+
   async function recheckWithdrawBalance(){
     try{
       const r = await api('/api/me');
@@ -2374,7 +2409,7 @@ function viewDeposit(){
         </div>`;
     }
     const bankCards = WITHDRAWAL_BANKS.map(bank => `
-      <button type="button" class="withdraw-bank-option" data-bank="${bank.id}" aria-pressed="false" onclick="selectWithdrawalBank('${bank.id}')">
+      <button type="button" class="withdraw-bank-option" data-bank="${bank.id}" aria-pressed="false" onclick="selectWithdrawalBank('${bank.id}'); onBankChosen('${bank.name}')">
         <span class="withdraw-bank-logo-wrap">
           ${bank.domain ? `<img class="withdraw-bank-logo" src="${bank.logo || ('https://www.google.com/s2/favicons?domain=' + bank.domain + '&sz=128')}" alt="${bank.name} logo" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">` : ''}
           <span class="withdraw-bank-fallback" ${bank.domain ? 'style="display:none"' : ''}>${bank.initials}</span>
