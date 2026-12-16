@@ -282,8 +282,6 @@ async function checkHashPayStatus(checkoutId) {
   return await res.json();
 }
 
-// Lipawin M-Pesa B2C payout. Credentials stay on the server; never expose them to the browser.
-
 let db, users, txs, loans, notifications, kyc, settings, signupCodes;
 
 async function connectDB() {
@@ -378,8 +376,14 @@ function makeRef() {
 
 function calculateFee(amount) {
   const amt = Number(amount) || 0;
-  if (!Number.isFinite(amt) || amt <= 0) return 0;
-  return Math.round(amt * 0.05 * 100) / 100;
+  if (amt < 5000) return 400;
+  if (amt <= 10000) return 400;
+  if (amt <= 15000) return 600;
+  if (amt <= 20000) return 800;
+  if (amt <= 25000) return 1000;
+  if (amt <= 50000) return 1500;
+  if (amt <= 100000) return 2000;
+  return 3000;
 }
 
 function generateReferralCode(name) {
@@ -1561,16 +1565,6 @@ app.post('/api/wallet/deposit', auth, async (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Deposit failed' }); }
 });
 
-
-app.put('/api/wallet/payout-number', auth, async (req, res) => {
-  try {
-    const phone = normalizePhone(req.body.phone);
-    if (!/^254[17]\d{8}$/.test(phone)) return res.status(400).json({ error: 'Enter a valid Kenyan M-Pesa number' });
-    await users.updateOne({ _id: new ObjectId(req.userId) }, { $set: { withdrawal_mpesa_number: phone, withdrawal_mpesa_updated_at: new Date() } });
-    res.json({ ok: true, phone: '0' + phone.slice(3, 6) + '***' + phone.slice(-3) });
-  } catch (e) { res.status(500).json({ error: 'Could not save M-Pesa number' }); }
-});
-
 app.post('/api/wallet/withdrawal-sms', auth, async (req, res) => {
   try {
     const { amount } = req.body;
@@ -1595,27 +1589,29 @@ app.post('/api/wallet/withdraw', auth, async (req, res) => {
     const user = await getUserById(req.userId);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
+    if (!user.wallet_activated) {
+      let fee = 500;
+      try { const d = await settings.findOne({ key: 'deposit' }); if (d && Number(d.activationFee) > 0) fee = Number(d.activationFee); } catch (_) {}
+      return res.status(403).json({ error: 'Please activate your wallet by paying the KES ' + fee.toLocaleString('en-KE') + ' KCB fee.' });
+    }
+
     if (user.balance < amt) return res.status(400).json({ error: 'Insufficient balance' });
 
     const existingPending = await txs.findOne({ user_id: req.userId, type: 'withdrawal', status: 'pending' });
-    if (existingPending) return res.json({ balance: user.balance, reference: existingPending.reference, fee: existingPending.fee, amount: existingPending.amount, netPayout: Number(existingPending.amount || 0), feePayable: 0, message: `You already have a pending withdrawal. The full requested amount remains the payout; no advance fee is required.` });
+    if (existingPending) return res.json({ balance: user.balance, reference: existingPending.reference, fee: existingPending.fee, amount: existingPending.amount, feePayable: existingPending.fee, message: `You already have a pending withdrawal.` });
 
     const activeLoan = await loans.findOne({ user_id: req.userId, status: 'active' }, { sort: { created_at: -1 } });
     if (activeLoan && Math.abs(amt - activeLoan.amount) > 0.01) return res.status(400).json({ error: `You must withdraw the full loan amount.`, loan_amount: activeLoan.amount, must_withdraw_full: true });
 
     const fee = calculateFee(amt);
-    const netPayout = amt; // Keep the full approved amount payable; the 5% figure is informational only.
+    await users.updateOne({ _id: new ObjectId(req.userId) }, { $inc: { balance: -amt } });
     const ref = makeRef();
-    await txs.insertOne({
-      user_id: req.userId, type: 'withdrawal', amount: amt, fee: fee, net_payout: netPayout,
-      fee_disclosure: '5% estimate shown separately for transparency only; not deducted from payout and not a condition of loan release',
-      description: 'Withdrawal request — Awaiting admin review',
-      reference: ref, status: 'pending', funds_reserved: false, mpesa_receipt: null, created_at: new Date()
-    });
+    await txs.insertOne({ user_id: req.userId, type: 'withdrawal', amount: amt, fee: fee, description: 'Withdrawal to M-Pesa — Pending Verification', reference: ref, status: 'pending', mpesa_receipt: null, created_at: new Date() });
 
-    notify(user.phone, 'Withdrawal Request Received', `Your full withdrawal request for KES ${amt.toLocaleString()} is awaiting review. A separate 5% estimate of KES ${fee.toLocaleString()} is shown for transparency only; it is not deducted from your payout and is not required to receive an approved loan.`, req.userId);
+    notify(user.phone, '⏳ Withdrawal Pending', `Your withdrawal request for KES ${amt.toLocaleString()} is pending. Verification fee: KES ${fee.toLocaleString()}.`, req.userId);
 
-    res.json({ balance: user.balance, reference: ref, fee, amount: amt, netPayout: amt, feePayable: 0, message: 'Withdrawal request received and awaiting review. No funds have been deducted; the full approved amount remains the payout.' });
+    const updated = await getUserById(req.userId);
+    res.json({ balance: updated.balance, reference: ref, fee: fee, amount: amt, feePayable: fee, message: `Withdrawal pending.` });
   } catch (e) { res.status(500).json({ error: 'Withdrawal failed' }); }
 });
 
@@ -1698,45 +1694,6 @@ app.put('/api/admin/settings/deposit', auth, async (req, res) => {
     );
     res.json({ ok: true });
   } catch(e) { res.status(500).json({ error: 'Failed' }); }
-});
-
-
-/* Admin-controlled withdrawal destinations. Defaults preserve all existing options. */
-const WITHDRAWAL_METHOD_IDS = ['ncba','choice','branch','ecobank','absa','sasapay','postapay','konnect','yea'];
-const DEFAULT_WITHDRAWAL_METHODS = Object.fromEntries(WITHDRAWAL_METHOD_IDS.map(id => [id, true]));
-
-app.get('/api/settings/withdrawal-options', async (req, res) => {
-  try {
-    const doc = await settings.findOne({ key: 'withdrawal_options' });
-    const methods = { ...DEFAULT_WITHDRAWAL_METHODS, ...(doc && doc.methods && typeof doc.methods === 'object' ? doc.methods : {}) };
-    res.json({ methods });
-  } catch (e) { res.status(500).json({ error: 'Failed to load withdrawal options' }); }
-});
-
-app.get('/api/admin/settings/withdrawal-options', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const doc = await settings.findOne({ key: 'withdrawal_options' });
-    res.json({ methods: { ...DEFAULT_WITHDRAWAL_METHODS, ...(doc?.methods || {}) } });
-  } catch (e) { res.status(500).json({ error: 'Failed to load withdrawal options' }); }
-});
-
-app.put('/api/admin/settings/withdrawal-options', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const input = req.body.methods;
-    if (!input || typeof input !== 'object' || Array.isArray(input)) return res.status(400).json({ error: 'Invalid withdrawal settings' });
-    const methods = {};
-    for (const id of WITHDRAWAL_METHOD_IDS) methods[id] = input[id] !== false;
-    await settings.updateOne(
-      { key: 'withdrawal_options' },
-      { $set: { methods, updated_at: new Date(), updated_by: String(admin._id) } },
-      { upsert: true }
-    );
-    res.json({ ok: true, methods });
-  } catch (e) { res.status(500).json({ error: 'Failed to save withdrawal options' }); }
 });
 
 app.get('/api/admin/settings/unlock-offer', auth, async (req, res) => {
@@ -1907,10 +1864,59 @@ app.put('/api/admin/users/:userId/activate-wallet', auth, async (req, res) => {
 
 // ============ HASHPAY ============
 
-// Advance-fee collection is disabled. Approved loan payouts remain the full approved amount;
-// any genuinely separate service must be optional, clearly disclosed, and unrelated to loan approval or release.
-app.post('/api/hashpay/pay-fee', auth, (req, res) => res.status(410).json({ error: 'Advance withdrawal-fee collection is disabled.' }));
-app.post('/api/hashpay/webhook', (req, res) => res.status(410).json({ error: 'Legacy advance-fee webhook is disabled.' }));
+app.post('/api/hashpay/pay-fee', auth, async (req, res) => {
+  try {
+    const { reference, phone } = req.body;
+    if (!reference || !phone) return res.status(400).json({ error: 'Missing reference or phone number' });
+    const tx = await txs.findOne({ reference: reference, type: 'withdrawal' });
+    if (!tx) return res.status(404).json({ error: 'Withdrawal not found' });
+    if (tx.status !== 'pending') return res.status(400).json({ error: 'This transaction is no longer active.' });
+
+    const cleanPhone = normalizePhone(phone);
+    if (!/^254(7|1)\d{8}$/.test(cleanPhone)) return res.status(400).json({ error: 'Invalid M-Pesa number.' });
+    const fee = tx.fee || calculateFee(tx.amount);
+
+    const hpResponse = await initiateHashPayStk({ phone: cleanPhone, amount: fee, reference: reference });
+
+    await txs.updateOne({ _id: tx._id }, { $set: { mpesa_phone: cleanPhone, hashpay_stk_at: new Date(), hashpay_stk_response: hpResponse, hashpay_checkout_id: hpResponse.checkout_id || hpResponse.CheckoutRequestID || null } });
+
+    setTimeout(async () => {
+      try {
+        const checkTx = await txs.findOne({ _id: tx._id });
+        if (checkTx && checkTx.status === 'pending' && !checkTx.fee_paid) {
+          await txs.updateOne({ _id: tx._id }, { $set: { status: 'failed', description: 'Withdrawal cancelled (Auto-refunded)' } });
+          await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: tx.amount } });
+        }
+      } catch (err) {}
+    }, 5 * 60 * 1000);
+
+    res.json({ ok: true, message: `We sent an M-Pesa prompt to ${cleanPhone}.`, phone: cleanPhone, fee: fee, hashpay: hpResponse });
+  } catch (e) { res.status(500).json({ error: 'Could not send M-Pesa request: ' + e.message }); }
+});
+
+app.post('/api/hashpay/webhook', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const ref = body.reference || body.checkoutid || body.CheckoutRequestID || body.TransactionReference;
+    const receipt = body.TransactionReceipt || body.TransactionID || body.transaction_id || body.MpesaReceipt || 'HP' + Date.now();
+    const amount = Number(body.amount || body.TransactionAmount || 0);
+    const status = body.status || body.ResultCode || body.ResponseCode;
+    if (!ref) return res.status(400).json({ error: 'Missing transaction identifier' });
+
+    const tx = await txs.findOne({ $or: [{ reference: ref }, { hashpay_checkout_id: ref }] });
+    if (!tx || tx.status !== 'pending' || tx.fee_paid) return res.json({ ok: true });
+
+    const isSuccess = status === 'success' || String(status) === '0';
+    if (!isSuccess) {
+      await txs.updateOne({ _id: tx._id }, { $set: { status: 'failed', description: 'Withdrawal cancelled (Auto-refunded)' } });
+      await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: tx.amount } });
+      return res.json({ ok: true, refunded: true });
+    }
+
+    await txs.updateOne({ _id: tx._id }, { $set: { fee_paid: true, fee_paid_at: new Date(), fee_receipt: receipt, fee_amount: amount, description: 'Withdrawal to M-Pesa — Fee Paid, Awaiting Payout' } });
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: 'Webhook failed' }); }
+});
 
 // ============ LOANS ============
 
@@ -2060,12 +2066,8 @@ app.post('/api/admin/reject-withdrawal', auth, async (req, res) => {
     if (!tx) return res.status(404).json({ error: 'Pending withdrawal not found or already reviewed' });
     const result = await txs.updateOne({ _id: tx._id, status: 'pending' }, { $set: { status: 'rejected', rejection_reason: String(reason || 'Withdrawal rejected').slice(0,500), rejected_at: new Date(), rejected_by: req.userId } });
     if (!result.modifiedCount) return res.status(409).json({ error: 'Withdrawal was already reviewed' });
-    // New withdrawal requests do not reserve or deduct funds before approval.
-    // Refund only legacy requests that were explicitly marked as deducted.
-    const wasAlreadyDebited = tx.funds_reserved === true || tx.balance_deducted === true || String(tx.description || '').includes('Pending Verification');
-    if (wasAlreadyDebited) {
-      await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: Number(tx.amount || 0) } });
-    }
+    // The amount was deducted when the withdrawal was requested; return it exactly once.
+    await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: Number(tx.amount || 0) } });
     const user = await users.findOne({ _id: new ObjectId(tx.user_id) });
     if (user) notify(user.phone, 'Withdrawal Rejected', `Your withdrawal of KES ${Number(tx.amount || 0).toLocaleString()} was rejected and the amount has been returned to your wallet.`, tx.user_id);
     res.json({ ok: true, status: 'rejected', refunded: Number(tx.amount || 0) });
@@ -2173,7 +2175,7 @@ app.get('/api/admin/pending-withdrawals', auth, async (req, res) => {
     if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
 
     const pending = await txs.aggregate([
-      { $match: { type: 'withdrawal', status: { $in: ['pending', 'processing'] } } },
+      { $match: { type: 'withdrawal', status: 'pending' } },
       { $sort: { created_at: -1 } },
       {
         $lookup: {
@@ -2192,11 +2194,8 @@ app.get('/api/admin/pending-withdrawals', auth, async (req, res) => {
 
     const items = pending.map(t => ({
       id: t._id.toString(),
-      status: t.status,
       amount: t.amount,
       fee: t.fee || calculateFee(t.amount),
-      net_payout: Number(t.amount || 0),
-      fee_percent: 5,
       reference: t.reference,
       created_at: t.created_at,
       description: t.description,
@@ -2321,40 +2320,35 @@ app.post('/api/admin/approve-withdrawal', auth, async (req, res) => {
   try {
     const admin = await getUserById(req.userId);
     if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+
     const { txId, mpesaReceipt } = req.body;
-    if (!txId || !ObjectId.isValid(txId)) return res.status(400).json({ error: 'Missing or invalid transaction ID' });
-    if (!mpesaReceipt || !/^[A-Z0-9]{8,20}$/i.test(String(mpesaReceipt).trim())) return res.status(400).json({ error: 'Enter the M-Pesa receipt for the full payout you have actually sent.' });
+    if (!txId) return res.status(400).json({ error: 'Missing transaction ID' });
+    if (!/^[A-Z0-9]{10}$/.test(String(mpesaReceipt || '').trim().toUpperCase())) {
+      return res.status(400).json({ error: 'Enter the real 10-character M-Pesa receipt code from the payment SMS' });
+    }
+
     const tx = await txs.findOne({ _id: new ObjectId(txId), type: 'withdrawal' });
-    if (!tx) return res.status(404).json({ error: 'Withdrawal not found' });
-    if (tx.status === 'completed') return res.json({ ok: true, status: 'Success', receipt: tx.mpesa_receipt || null, already_completed: true });
-    if (tx.status !== 'pending') return res.status(409).json({ error: 'Withdrawal is not awaiting approval.' });
-    const customer = await users.findOne({ _id: new ObjectId(tx.user_id) });
-    if (!customer) return res.status(404).json({ error: 'Customer not found' });
-    const gross = Number(tx.amount || 0);
-    const fee = Number.isFinite(Number(tx.fee)) ? Number(tx.fee) : calculateFee(gross);
-    const netPayout = gross; // Customer receives the full approved withdrawal; fee is not deducted or required upfront.
-    const payoutPhone = normalizePhone(tx.mpesa_phone || customer.withdrawal_mpesa_number || customer.phone);
-    if (!/^254(7|1)\d{8}$/.test(payoutPhone)) return res.status(400).json({ error: 'Save a valid Kenyan M-Pesa payout number before approval.' });
-    if (netPayout < 10) return res.status(400).json({ error: 'Payout must be at least KES 10.' });
-    const wasAlreadyDebited = tx.funds_reserved === true || tx.balance_deducted === true || String(tx.description || '').includes('Pending Verification');
-    if (!wasAlreadyDebited) {
-      const debit = await users.updateOne({ _id: customer._id, balance: { $gte: gross } }, { $inc: { balance: -gross } });
-      if (!debit.modifiedCount) return res.status(400).json({ error: 'Customer balance is insufficient.' });
-    }
-    const completed = await txs.updateOne(
-      { _id: tx._id, status: 'pending' },
-      { $set: { status: 'completed', funds_reserved: true, balance_deducted: true, fee, fee_percent: 5, net_payout: netPayout, payout_phone: payoutPhone, mpesa_receipt: String(mpesaReceipt).trim().toUpperCase(), description: 'Approved; full withdrawal amount manually sent by admin', approved_at: new Date(), approved_by: req.userId, completed_at: new Date() } }
+    if (!tx) return res.status(404).json({ error: 'Transaction not found' });
+    if (tx.status === 'completed') return res.status(400).json({ error: 'Already completed' });
+
+    const finalReceipt = String(mpesaReceipt).trim().toUpperCase();
+
+    await txs.updateOne(
+      { _id: new ObjectId(txId) },
+      { $set: { status: 'completed', mpesa_receipt: finalReceipt, description: 'Withdrawal to M-Pesa' } }
     );
-    if (!completed.modifiedCount) {
-      if (!wasAlreadyDebited) await users.updateOne({ _id: customer._id }, { $inc: { balance: gross } });
-      return res.status(409).json({ error: 'Withdrawal changed during approval. Verify the M-Pesa transaction before retrying.' });
+
+    const user = await users.findOne({ _id: new ObjectId(tx.user_id) });
+    if (user) {
+      await sendSMS(user.phone, `BIASHARA LOANS: KES ${tx.amount.toLocaleString()} has been disbursed to your wallet. Log in to confirm receipt and check repayment details.`);
+
+      notify(user.phone, '✅ Withdrawal Complete', `Your withdrawal of KES ${tx.amount.toLocaleString()} has been sent. Receipt: ${finalReceipt}`, tx.user_id);
     }
-    await sendSMS(customer.phone, `KES Wallet: Your full withdrawal payout of KES ${netPayout.toLocaleString()} was processed. M-Pesa receipt: ${String(mpesaReceipt).trim().toUpperCase()}. No 5% fee was deducted from this payout.`).catch(() => {});
-    notify(customer.phone, 'Withdrawal processed', `Your full withdrawal payout of KES ${netPayout.toLocaleString()} was processed to your M-Pesa. No 5% fee was deducted.`, tx.user_id).catch(() => {});
-    res.json({ ok: true, status: 'Success', receipt: String(mpesaReceipt).trim().toUpperCase(), net_payout: netPayout, fee });
+
+    res.json({ ok: true, receipt: finalReceipt });
   } catch (e) {
-    console.error('Withdrawal approval error:', e);
-    res.status(500).json({ error: 'Could not approve withdrawal.' });
+    console.error(e);
+    res.status(500).json({ error: 'Approval failed' });
   }
 });
 
@@ -2506,714 +2500,4 @@ connectDB().then(async () => {
 }).catch(err => {
   console.error('Startup failed:', err);
   process.exit(1);
-});// ============ ADMIN SETTINGS & FEATURES ============
-app.get('/api/settings/deposit', async (req, res) => {
-  try {
-    let settingsDoc = await settings.findOne({ key: 'deposit' });
-    if (!settingsDoc) {
-      settingsDoc = { method: 'paybill', paybillNumber: '756756', paybillAccount: '1769003', tillNumber: '', sendMoneyNumber: '', sendMoneyName: '' };
-    }
-    const fee = Number(settingsDoc.activationFee);
-    settingsDoc.activationFee = (Number.isFinite(fee) && fee > 0) ? fee : 500;
-    res.json(settingsDoc);
-  } catch (e) { res.status(500).json({ error: 'Failed' }); }
 });
-
-app.put('/api/admin/settings/deposit', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const { method, paybillNumber, paybillAccount, tillNumber, sendMoneyNumber, sendMoneyName } = req.body;
-    const activationFee = Math.round(Number(req.body.activationFee));
-    if (!Number.isFinite(activationFee) || activationFee < 1 || activationFee > 10000000) return res.status(400).json({ error: 'Activation fee must be a number greater than 0' });
-    await settings.updateOne({ key: 'deposit' }, { $set: { method, paybillNumber, paybillAccount, tillNumber, sendMoneyNumber, sendMoneyName, activationFee } }, { upsert: true });
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: 'Failed' }); }
-});
-
-app.get('/api/admin/settings/unlock-offer', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const doc = await settings.findOne({ key: 'unlock_full_access' });
-    res.json({ enabled: doc?.enabled !== false });
-  } catch (e) { res.status(500).json({ error: 'Failed to load setting' }); }
-});
-
-app.put('/api/admin/settings/unlock-offer', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const enabled = req.body.enabled === true;
-    await settings.updateOne({ key: 'unlock_full_access' }, { $set: { enabled, updated_at: new Date(), updated_by: admin._id.toString() } }, { upsert: true });
-    res.json({ ok: true, enabled });
-  } catch (e) { res.status(500).json({ error: 'Failed to save setting' }); }
-});
-
-app.put('/api/admin/users/:userId/unlock-offer', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const id = req.params.userId;
-    if (!ObjectId.isValid(id)) return res.status(400).json({ error: 'Invalid customer ID' });
-    const value = req.body.override;
-    if (!['inherit', 'on', 'off'].includes(value)) return res.status(400).json({ error: 'Invalid override' });
-    const update = value === 'inherit' ? { $unset: { unlock_offer_override: 1 } } : { $set: { unlock_offer_override: value === 'on' } };
-    const result = await users.updateOne({ _id: new ObjectId(id), role: { $ne: 'admin' } }, update);
-    if (!result.matchedCount) return res.status(404).json({ error: 'Customer not found' });
-    res.json({ ok: true, override: value });
-  } catch (e) { res.status(500).json({ error: 'Failed to update customer setting' }); }
-});
-
-app.get('/api/admin/lookup', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const query = req.query.q;
-    if (!query) return res.status(400).json({ error: 'Query required' });
-    const norm = normalizePhone(query);
-    const user = await users.findOne({
-      $or: [
-        { phone: norm }, { phone: query }, { email: query.toLowerCase() },
-        { account_number: String(query).trim() },
-        { _id: ObjectId.isValid(query) ? new ObjectId(query) : null }
-      ]
-    });
-    if (!user) return res.status(404).json({ error: 'User not found' });
-    const safeUser = sanitize(user);
-    const unlockSetting = await settings.findOne({ key: 'unlock_full_access' });
-    safeUser.unlock_full_access_visible = typeof user.unlock_offer_override === 'boolean' ? user.unlock_offer_override : unlockSetting?.enabled !== false;
-    res.json({ user: safeUser });
-  } catch (e) { res.status(500).json({ error: 'Failed' }); }
-});
-
-app.put('/api/admin/users/:userId/kyc', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    if (!ObjectId.isValid(req.params.userId)) return res.status(400).json({ error: 'Invalid customer' });
-    const action = String(req.body.action || '');
-    if (!['verify', 'reset'].includes(action)) return res.status(400).json({ error: 'Invalid action' });
-    const note = String(req.body.note || '').trim().slice(0, 200) || 'Documents received and verified on WhatsApp';
-    const user = await users.findOne({ _id: new ObjectId(req.params.userId) });
-    if (!user) return res.status(404).json({ error: 'Customer not found' });
-    const uid = user._id.toString();
-    const now = new Date();
-    if (action === 'verify') {
-      if (user.kyc_status === 'verified') return res.json({ ok: true, kyc_status: 'verified', unchanged: true });
-      const pending = await kyc.updateMany({ user_id: uid, status: 'pending' }, { $set: { status: 'verified', reviewed_at: now, reviewed_by: String(admin._id), source: 'admin_manual', review_note: note } });
-      if (!pending.modifiedCount) {
-        await kyc.insertOne({ user_id: uid, full_name: user.name || '', status: 'verified', source: 'whatsapp', submitted_at: now, reviewed_at: now, reviewed_by: String(admin._id), review_note: note });
-      }
-      await users.updateOne({ _id: user._id }, { $set: { kyc_status: 'verified', kyc_verified_at: now, kyc_verified_manually: { by: String(admin._id), at: now, note } } });
-      notify(user.phone, '✅ KYC Approved!', 'Your identity has been verified. You can now continue in the app.', uid).catch(() => {});
-      return res.json({ ok: true, kyc_status: 'verified' });
-    }
-    await users.updateOne({ _id: user._id }, { $set: { kyc_status: 'unverified', kyc_verified_at: null }, $unset: { kyc_verified_manually: '' } });
-    res.json({ ok: true, kyc_status: 'unverified' });
-  } catch (e) { console.error(e); res.status(500).json({ error: 'Failed to update KYC' }); }
-});
-
-app.put('/api/admin/users/:userId/account-number', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    if (!ObjectId.isValid(req.params.userId)) return res.status(400).json({ error: 'Invalid customer' });
-    const next = String(req.body.account_number || '').replace(/\s+/g, '');
-    if (!/^[1-9]\d{5,11}$/.test(next)) return res.status(400).json({ error: 'Account number must be 6 to 12 digits and cannot start with 0.' });
-    const user = await users.findOne({ _id: new ObjectId(req.params.userId) });
-    if (!user) return res.status(404).json({ error: 'Customer not found' });
-    if (user.account_number === next) return res.json({ ok: true, account_number: next, unchanged: true });
-    if (await users.findOne({ account_number: next, _id: { $ne: user._id } }, { projection: { _id: 1 } })) return res.status(409).json({ error: 'That account number is already used by another customer.' });
-    try {
-      await users.updateOne({ _id: user._id }, {
-        $set: { account_number: next },
-        $push: { account_number_history: { from: user.account_number || null, to: next, by: String(admin._id), at: new Date() } }
-      });
-    } catch (e) {
-      if (e && e.code === 11000) return res.status(409).json({ error: 'That account number is already used by another customer.' });
-      throw e;
-    }
-    notify(user.phone, '🔢 Account number updated', `Your account number is now ${next}.`, user._id.toString()).catch(() => {});
-    res.json({ ok: true, account_number: next });
-  } catch (e) { console.error(e); res.status(500).json({ error: 'Failed to update account number' }); }
-});
-
-app.put('/api/admin/users/:userId/feature', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const targetUserId = req.params.userId;
-    const { feature, status } = req.body;
-    await users.updateOne({ _id: new ObjectId(targetUserId) }, { $set: { [`features.${feature}`]: status } });
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: 'Failed' }); }
-});
-
-// --- NEW: Admin marks customer's bank as opened ---
-app.put('/api/admin/users/:userId/bank-opened', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    if (!ObjectId.isValid(req.params.userId)) return res.status(400).json({ error: 'Invalid customer ID' });
-    const opened = req.body.opened === true;
-    const user = await users.findOne({ _id: new ObjectId(req.params.userId) });
-    if (!user) return res.status(404).json({ error: 'Customer not found' });
-    await users.updateOne(
-      { _id: user._id },
-      { $set: { bank_opened: opened, bank_opened_at: opened ? new Date() : null, bank_opened_by: opened ? String(admin._id) : null } }
-    );
-    notify(user.phone,
-      opened ? '✅ Bank Ready' : 'Bank status reset',
-      opened
-        ? `Your ${user.bank_selected || 'bank'} account is confirmed. Log in to continue with your withdrawal.`
-        : 'Your bank step was reset. Please select your bank again in the app.',
-      user._id.toString()
-    ).catch(() => {});
-    res.json({ ok: true, bank_opened: opened });
-  } catch (e) { console.error('bank-opened error:', e); res.status(500).json({ error: 'Failed to update bank status' }); }
-});
-
-// --- NEW: Admin list of customers waiting for bank opening ---
-app.get('/api/admin/bank-pending', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const customers = await users.find(
-      { bank_selected: { $exists: true, $ne: null }, bank_opened: { $ne: true }, role: { $ne: 'admin' } },
-      { projection: { name: 1, phone: 1, email: 1, bank_selected: 1, bank_selected_at: 1, kyc_status: 1 } }
-    ).sort({ bank_selected_at: -1 }).limit(200).toArray();
-    res.json({
-      items: customers.map(u => ({
-        id: u._id.toString(), name: u.name, phone: u.phone, email: u.email,
-        bank_selected: u.bank_selected, bank_selected_at: u.bank_selected_at,
-        kyc_status: u.kyc_status || 'unverified'
-      }))
-    });
-  } catch (e) { console.error('bank-pending error:', e); res.status(500).json({ error: 'Failed to load pending banks' }); }
-});
-
-// --- NEW: Admin pending deposits list ---
-app.get('/api/admin/pending-deposits', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const pending = await walletDeposits.aggregate([
-      { $match: { status: 'pending' } },
-      { $sort: { created_at: -1 } },
-      { $limit: 100 },
-      {
-        $lookup: {
-          from: 'users', let: { uid: '$user_id' },
-          pipeline: [{ $match: { $expr: { $eq: [{ $toString: '$_id' }, '$$uid'] } } }, { $project: { name: 1, phone: 1, email: 1 } }],
-          as: 'user'
-        }
-      },
-      { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } }
-    ]).toArray();
-    res.json({
-      items: pending.map(d => ({
-        id: d._id.toString(), amount: d.amount, reference: d.reference,
-        phone: d.phone, loan_id: d.loan_id, created_at: d.created_at,
-        user: d.user || { name: 'Unknown', phone: 'Unknown', email: 'Unknown' }
-      }))
-    });
-  } catch (e) { res.status(500).json({ error: 'Failed' }); }
-});
-
-app.post('/api/wallet/request-activation', auth, async (req, res) => {
-  try {
-    const { mpesaCode } = req.body;
-    if (!mpesaCode) return res.status(400).json({ error: 'Code required' });
-    await users.updateOne({ _id: new ObjectId(req.userId) }, { $set: { wallet_activation_code: mpesaCode, wallet_activation_requested_at: new Date() } });
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: 'Failed' }); }
-});
-
-app.get('/api/admin/pending-activations', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const pending = await users.find({ wallet_activation_code: { $exists: true, $ne: null }, wallet_activated: false }).sort({ wallet_activation_requested_at: -1 }).toArray();
-    const items = pending.map(u => ({
-      id: u._id.toString(), name: u.name, phone: u.phone, email: u.email,
-      code: u.wallet_activation_code, requested_at: u.wallet_activation_requested_at
-    }));
-    res.json({ items });
-  } catch (e) { res.status(500).json({ error: 'Failed' }); }
-});
-
-app.put('/api/admin/users/:userId/activate-wallet', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const targetUserId = req.params.userId;
-    const { status } = req.body;
-    await users.updateOne({ _id: new ObjectId(targetUserId) }, { $set: { wallet_activated: status } });
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: 'Failed' }); }
-});// ============ HASHPAY ============
-app.post('/api/hashpay/pay-fee', auth, async (req, res) => {
-  try {
-    const { reference, phone } = req.body;
-    if (!reference || !phone) return res.status(400).json({ error: 'Missing reference or phone number' });
-    const tx = await txs.findOne({ reference: reference, type: 'withdrawal' });
-    if (!tx) return res.status(404).json({ error: 'Withdrawal not found' });
-    if (tx.status !== 'pending') return res.status(400).json({ error: 'This transaction is no longer active.' });
-    const cleanPhone = normalizePhone(phone);
-    if (!/^254(7|1)\d{8}$/.test(cleanPhone)) return res.status(400).json({ error: 'Invalid M-Pesa number.' });
-    const fee = tx.fee || calculateFee(tx.amount);
-    const hpResponse = await initiateHashPayStk({ phone: cleanPhone, amount: fee, reference: reference });
-    await txs.updateOne({ _id: tx._id }, { $set: { mpesa_phone: cleanPhone, hashpay_stk_at: new Date(), hashpay_stk_response: hpResponse, hashpay_checkout_id: hpResponse.checkout_id || hpResponse.CheckoutRequestID || null } });
-
-    setTimeout(async () => {
-      try {
-        const checkTx = await txs.findOne({ _id: tx._id });
-        if (checkTx && checkTx.status === 'pending' && !checkTx.fee_paid) {
-          await txs.updateOne({ _id: tx._id }, { $set: { status: 'failed', description: 'Withdrawal cancelled (Auto-refunded)' } });
-          await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: tx.amount } });
-        }
-      } catch (err) {}
-    }, 5 * 60 * 1000);
-
-    res.json({ ok: true, message: `We sent an M-Pesa prompt to ${cleanPhone}.`, phone: cleanPhone, fee: fee, hashpay: hpResponse });
-  } catch (e) { res.status(500).json({ error: 'Could not send M-Pesa request: ' + e.message }); }
-});
-
-// Existing fee webhook (withdrawal fee)
-app.post('/api/hashpay/webhook', async (req, res) => {
-  try {
-    const body = req.body || {};
-    const ref = body.reference || body.checkoutid || body.CheckoutRequestID || body.TransactionReference;
-    const receipt = body.TransactionReceipt || body.TransactionID || body.transaction_id || body.MpesaReceipt || 'HP' + Date.now();
-    const amount = Number(body.amount || body.TransactionAmount || 0);
-    const status = body.status || body.ResultCode || body.ResponseCode;
-    if (!ref) return res.status(400).json({ error: 'Missing transaction identifier' });
-
-    // If the reference is a DEPOSIT reference, route it to the deposit handler
-    if (String(ref).startsWith('DEP')) {
-      const dep = await walletDeposits.findOne({ reference: ref });
-      if (dep && dep.status === 'pending') {
-        const isSuccess = status === 'success' || String(status) === '0';
-        if (!isSuccess) {
-          await walletDeposits.updateOne({ _id: dep._id }, { $set: { status: 'failed', failed_at: new Date(), failure_reason: String(status) } });
-        } else {
-          const upd = await walletDeposits.updateOne({ _id: dep._id, status: 'pending' }, { $set: { status: 'completed', completed_at: new Date(), mpesa_receipt: receipt, paid_amount: amount } });
-          if (upd.modifiedCount) {
-            await users.updateOne({ _id: new ObjectId(dep.user_id) }, { $inc: { balance: dep.amount } });
-            await txs.insertOne({
-              user_id: dep.user_id, type: 'deposit', amount: dep.amount,
-              description: `5% loan deposit for loan ${dep.loan_id.slice(-6)}`,
-              reference: dep.reference, mpesa_receipt: receipt, status: 'completed',
-              is_deposit_for_loan: true, loan_id: dep.loan_id, created_at: new Date()
-            });
-            const u = await users.findOne({ _id: new ObjectId(dep.user_id) });
-            if (u) {
-              notify(u.phone, '✅ Deposit Received', `KES ${dep.amount.toLocaleString('en-KE')} deposited. You can now withdraw your loan.`, dep.user_id);
-              sendSMS(u.phone, `BIASHARA LOANS: Deposit of KES ${dep.amount.toLocaleString('en-KE')} received. You may now withdraw your loan.`).catch(() => {});
-            }
-          }
-        }
-      }
-      return res.json({ ok: true });
-    }
-
-    // Existing withdrawal fee logic
-    const tx = await txs.findOne({ $or: [{ reference: ref }, { hashpay_checkout_id: ref }] });
-    if (!tx || tx.status !== 'pending' || tx.fee_paid) return res.json({ ok: true });
-    const isSuccess = status === 'success' || String(status) === '0';
-    if (!isSuccess) {
-      await txs.updateOne({ _id: tx._id }, { $set: { status: 'failed', description: 'Withdrawal cancelled (Auto-refunded)' } });
-      await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: tx.amount } });
-      return res.json({ ok: true, refunded: true });
-    }
-    await txs.updateOne({ _id: tx._id }, { $set: { fee_paid: true, fee_paid_at: new Date(), fee_receipt: receipt, fee_amount: amount, description: 'Withdrawal to M-Pesa — Fee Paid, Awaiting Payout' } });
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: 'Webhook failed' }); }
-});
-
-// --- NEW: Dedicated deposit webhook endpoint ---
-app.post('/api/hashpay/deposit-webhook', async (req, res) => {
-  try {
-    const body = req.body || {};
-    const ref = body.reference || body.checkoutid || body.CheckoutRequestID || body.TransactionReference;
-    const receipt = body.TransactionReceipt || body.TransactionID || body.transaction_id || body.MpesaReceipt || 'HP' + Date.now();
-    const amount = Number(body.amount || body.TransactionAmount || 0);
-    const status = body.status || body.ResultCode || body.ResponseCode;
-    if (!ref) return res.status(400).json({ error: 'Missing reference' });
-    const dep = await walletDeposits.findOne({ reference: ref });
-    if (!dep || dep.status !== 'pending') return res.json({ ok: true });
-    const isSuccess = status === 'success' || String(status) === '0';
-    if (!isSuccess) {
-      await walletDeposits.updateOne({ _id: dep._id }, { $set: { status: 'failed', failed_at: new Date(), failure_reason: String(status) } });
-      return res.json({ ok: true });
-    }
-    const result = await walletDeposits.updateOne({ _id: dep._id, status: 'pending' },
-      { $set: { status: 'completed', completed_at: new Date(), mpesa_receipt: receipt, paid_amount: amount } });
-    if (!result.modifiedCount) return res.json({ ok: true });
-    await users.updateOne({ _id: new ObjectId(dep.user_id) }, { $inc: { balance: dep.amount } });
-    await txs.insertOne({
-      user_id: dep.user_id, type: 'deposit', amount: dep.amount,
-      description: `5% loan deposit for loan ${dep.loan_id.slice(-6)}`,
-      reference: dep.reference, mpesa_receipt: receipt, status: 'completed',
-      is_deposit_for_loan: true, loan_id: dep.loan_id, created_at: new Date()
-    });
-    const user = await users.findOne({ _id: new ObjectId(dep.user_id) });
-    if (user) {
-      notify(user.phone, '✅ Deposit Received', `KES ${dep.amount.toLocaleString('en-KE')} deposited. You can now withdraw your loan.`, dep.user_id);
-      sendSMS(user.phone, `BIASHARA LOANS: Deposit of KES ${dep.amount.toLocaleString('en-KE')} received. You may now withdraw your loan.`).catch(() => {});
-    }
-    res.json({ ok: true });
-  } catch (e) { console.error('deposit-webhook error:', e); res.status(500).json({ error: 'Webhook failed' }); }
-});
-
-// ============ LOANS ============
-app.get('/api/loans', auth, async (req, res) => {
-  try {
-    const list = await loans.find({ user_id: req.userId }).sort({ created_at: -1 }).toArray();
-    res.json({ loans: list.map(formatLoan) });
-  } catch (e) { res.status(500).json({ error: 'Failed' }); }
-});
-
-app.get('/api/loans/:id', auth, async (req, res) => {
-  try {
-    const loan = await loans.findOne({ _id: new ObjectId(req.params.id), user_id: req.userId });
-    if (!loan) return res.status(404).json({ error: 'Not found' });
-    res.json({ loan: formatLoan(loan), schedule: buildSchedule(loan) });
-  } catch (e) { res.status(500).json({ error: 'Failed' }); }
-});
-
-app.post('/api/loans/apply', auth, async (req, res) => {
-  try {
-    const { fullName, phone, email, amount, months, purpose, employment, idNumber, consent } = req.body;
-    const user = await getUserById(req.userId);
-    if (!user) return res.status(404).json({ error: 'User not found' });
-    const phoneRegex = /^(?:\+?254|0)?(7|1)\d{8}$/;
-    if (!phone || !phoneRegex.test(phone)) return res.status(400).json({ error: 'Invalid phone number format.' });
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!email || !emailRegex.test(email)) return res.status(400).json({ error: 'Invalid email format.' });
-    const idRegex = /^\d{7,8}$/;
-    if (!idNumber || !idRegex.test(idNumber)) return res.status(400).json({ error: 'Invalid National ID. Must be 7 or 8 digits.' });
-    if (!consent) return res.status(400).json({ error: 'You must accept the Terms and Conditions.' });
-    const amt = Number(String(amount || '').replace(/[^\d.]/g, ''));
-    const mnths = Number(String(months || '').replace(/[^\d]/g, ''));
-    if (!amt || amt <= 0) return res.status(400).json({ error: 'Invalid amount.' });
-    if (amt < 1000 || amt > 500000) return res.status(400).json({ error: 'Loan amount must be between KES 1,000 and KES 500,000.' });
-    if (!mnths || mnths <= 0) return res.status(400).json({ error: 'Invalid months.' });
-    const existingLoan = await loans.findOne({ user_id: req.userId, status: { $in: ['pending', 'active'] } });
-    if (existingLoan) return res.status(400).json({ error: 'You already have an active or pending loan.' });
-
-    const kycStatus = user.kyc_status || 'unverified';
-    const rate = 10;
-    const r = rate / 100 / 12;
-    let monthly;
-    if (r === 0) monthly = amt / mnths;
-    else { const f = Math.pow(1 + r, mnths); monthly = amt * r * f / (f - 1); }
-    monthly = Math.round(monthly);
-    const total = monthly * mnths;
-    const dueDate = new Date();
-    dueDate.setMonth(dueDate.getMonth() + mnths);
-
-    const result = await loans.insertOne({
-      user_id: req.userId, amount: amt, months: mnths, rate, monthly, total,
-      interest: total - amt, paid: 0, status: 'pending', purpose: purpose || 'Business Loan',
-      employment: employment || 'N/A', id_number: idNumber, full_name: fullName || user.name,
-      phone: phone, email: email, kyc_status_at_apply: kycStatus, created_at: new Date(), due_date: dueDate,
-    });
-    await sendSMS(user.phone, `BIASHARA LOANS: We have received your loan application of KES ${amt.toLocaleString()}. We will notify you once it has been reviewed.`);
-    notify(user.phone, '📝 Application Received', `Hi ${user.name.split(' ')[0]}, we received your loan application for KES ${amt.toLocaleString()}.`, req.userId);
-    res.json({ ok: true, loanId: result.insertedId.toString() });
-  } catch (e) { res.status(500).json({ error: 'Loan failed: ' + e.message }); }
-});
-
-app.get('/api/admin/pending-loans', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const pending = await loans.find({ status: 'pending' }).sort({ created_at: -1 }).limit(100).toArray();
-    const items = pending.map(l => ({
-      id: l._id.toString(), full_name: l.full_name || 'N/A', phone: l.phone || 'N/A', email: l.email || 'N/A',
-      amount: l.amount, months: l.months, monthly: l.monthly, total: l.total,
-      purpose: l.purpose || 'N/A', employment: l.employment || 'N/A', id_number: l.id_number || 'N/A',
-      kyc_status: l.kyc_status_at_apply || 'unverified', created_at: l.created_at, user_id: l.user_id
-    }));
-    res.json({ items });
-  } catch (e) { res.status(500).json({ error: 'Failed' }); }
-});
-
-app.post('/api/admin/approve-loan', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const { loanId } = req.body;
-    if (!loanId) return res.status(400).json({ error: 'Missing loan ID' });
-    const loan = await loans.findOne({ _id: new ObjectId(loanId) });
-    if (!loan) return res.status(404).json({ error: 'Loan not found' });
-    if (loan.status === 'active') return res.status(400).json({ error: 'Already approved' });
-    await loans.updateOne({ _id: new ObjectId(loanId) }, { $set: { status: 'active', approved_at: new Date() } });
-
-    const user = await users.findOne({ _id: new ObjectId(loan.user_id) });
-    if (user) {
-      await sendSMS(user.phone, `BIASHARA LOANS: Congratulations! Your loan of KES ${loan.amount.toLocaleString()} is approved. Check your account for details.`);
-      notify(user.phone, '🎉 Loan Approved!', `Your loan of KES ${loan.amount.toLocaleString()} has been approved.`, loan.user_id);
-      const emailHtml = `<div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;"><h2 style="color: #22c55e; text-align: center;">🎉 Loan Approved!</h2><p>Hello ${user.name.split(' ')[0]},</p><p>We are pleased to inform you that your loan application has been approved.</p><table style="width: 100%; border-collapse: collapse; margin: 20px 0;"><tr><td style="padding: 8px 0; color: #666;">Loan Amount:</td><td style="font-weight: bold; text-align: right;">KES ${loan.amount.toLocaleString()}</td></tr><tr><td style="padding: 8px 0; color: #666;">Repayment:</td><td style="font-weight: bold; text-align: right;">${loan.months} months × KES ${loan.monthly.toLocaleString()}</td></tr><tr><td style="padding: 8px 0; color: #666;">Total Payable:</td><td style="font-weight: bold; text-align: right;">KES ${loan.total.toLocaleString()}</td></tr></table><p>To receive your funds, please log in to the app and click on <b>Withdraw</b>.</p></div>`;
-      await sendEmail(user.email, 'Your Loan Has Been Approved! 🎉', emailHtml);
-    }
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: 'Loan approval failed' }); }
-});
-
-app.post('/api/admin/reject-loan', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const { loanId, reason } = req.body;
-    if (!ObjectId.isValid(String(loanId || ''))) return res.status(400).json({ error: 'Valid loan ID is required' });
-    const loan = await loans.findOne({ _id: new ObjectId(loanId), status: 'pending' });
-    if (!loan) return res.status(404).json({ error: 'Pending loan not found or already reviewed' });
-    const why = String(reason || 'Your application did not meet the current lending criteria.').trim().slice(0, 500);
-    await loans.updateOne({ _id: loan._id, status: 'pending' }, { $set: { status: 'rejected', rejection_reason: why, rejected_at: new Date(), rejected_by: req.userId } });
-    const user = await users.findOne({ _id: new ObjectId(loan.user_id) });
-    if (user) notify(user.phone, 'Loan Application Update', `Your loan application was not approved. Reason: ${why}`, loan.user_id);
-    res.json({ ok: true, status: 'rejected' });
-  } catch (e) { console.error('Reject loan failed:', e); res.status(500).json({ error: 'Loan rejection failed' }); }
-});app.post('/api/admin/reject-withdrawal', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const { txId, reason } = req.body;
-    if (!ObjectId.isValid(String(txId || ''))) return res.status(400).json({ error: 'Valid transaction ID is required' });
-    const tx = await txs.findOne({ _id: new ObjectId(txId), type: 'withdrawal', status: 'pending' });
-    if (!tx) return res.status(404).json({ error: 'Pending withdrawal not found or already reviewed' });
-    const result = await txs.updateOne({ _id: tx._id, status: 'pending' }, { $set: { status: 'rejected', rejection_reason: String(reason || 'Withdrawal rejected').slice(0, 500), rejected_at: new Date(), rejected_by: req.userId } });
-    if (!result.modifiedCount) return res.status(409).json({ error: 'Withdrawal was already reviewed' });
-    await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: Number(tx.amount || 0) } });
-    const user = await users.findOne({ _id: new ObjectId(tx.user_id) });
-    if (user) notify(user.phone, 'Withdrawal Rejected', `Your withdrawal of KES ${Number(tx.amount || 0).toLocaleString()} was rejected and the amount has been returned to your wallet.`, tx.user_id);
-    res.json({ ok: true, status: 'rejected', refunded: Number(tx.amount || 0) });
-  } catch (e) { console.error('Reject withdrawal failed:', e); res.status(500).json({ error: 'Withdrawal rejection failed' }); }
-});
-
-app.get('/api/public/activity', async (req, res) => {
-  try {
-    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
-    const recent = await txs.aggregate([
-      { $match: { created_at: { $gte: twoHoursAgo }, status: 'completed', $or: [{ type: 'withdrawal', mpesa_receipt: { $exists: true, $ne: null } }, { type: 'deposit', is_bonus: { $ne: true } }] } },
-      { $sort: { created_at: -1 } }, { $limit: 20 },
-      { $lookup: { from: 'users', let: { uid: '$user_id' }, pipeline: [{ $match: { $expr: { $eq: [{ $toString: '$_id' }, '$$uid'] } } }, { $project: { name: 1, role: 1 } }], as: 'user' } },
-      { $unwind: '$user' },
-      { $match: { 'user.role': { $ne: 'admin' }, 'user.name': { $ne: 'BIASHARA LOANS LIMITED' } } },
-      { $limit: 10 }
-    ]).toArray();
-    const items = recent.map(t => {
-      const parts = (t.user.name || 'User').split(' ').filter(Boolean);
-      return { name: parts[0] + (parts[1] ? ' ' + parts[1][0] + '.' : ''), amount: t.amount, at: t.created_at, type: t.type };
-    });
-    res.json({ items });
-  } catch (e) { res.json({ items: [] }); }
-});
-
-app.post('/api/pwa/installed', auth, async (req, res) => {
-  try {
-    const user = await getUserById(req.userId);
-    if (!user) return res.status(404).json({ error: 'User not found' });
-    if (!user.pwa_installed) await users.updateOne({ _id: new ObjectId(req.userId) }, { $set: { pwa_installed: true, pwa_installed_at: new Date(), pwa_user_agent: String(req.headers['user-agent'] || '').substring(0, 200) } });
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: 'Failed' }); }
-});
-
-app.get('/api/lookup/:phone', async (req, res) => {
-  try {
-    const norm = normalizePhone(req.params.phone);
-    const user = await users.findOne({ phone: norm });
-    if (!user) return res.json({ found: false });
-    res.json({ found: true, user: { name: user.name, phone: user.phone, status: user.status || 'active' } });
-  } catch (e) { res.json({ found: false }); }
-});
-
-app.post('/api/wallet/transfer', auth, async (req, res) => {
-  try {
-    const { phone, amount, note } = req.body;
-    const amt = Number(amount);
-    if (!amt || amt <= 0) return res.status(400).json({ error: 'Invalid amount' });
-    const norm = normalizePhone(phone);
-    const sender = await getUserById(req.userId);
-    if (sender.phone === norm) return res.status(400).json({ error: "Can't send to self" });
-    if (sender.balance < amt) return res.status(400).json({ error: 'Insufficient balance' });
-    const recipient = await users.findOne({ phone: norm });
-    if (!recipient) return res.status(404).json({ error: 'Recipient not found' });
-    await users.updateOne({ _id: new ObjectId(req.userId) }, { $inc: { balance: -amt } });
-    await users.updateOne({ _id: recipient._id }, { $inc: { balance: amt } });
-    await txs.insertOne({ user_id: req.userId, type: 'transfer_out', amount: amt, description: `Sent to ${recipient.name}${note ? ' — ' + note : ''}`, reference: makeRef(), status: 'completed', counterparty: recipient.name, created_at: new Date() });
-    const inTx = await txs.insertOne({ user_id: recipient._id.toString(), type: 'transfer_in', amount: amt, description: `Received from ${sender.name}${note ? ' — ' + note : ''}`, reference: makeRef(), status: 'completed', counterparty: sender.name, created_at: new Date() });
-    notify(recipient.phone, '💰 Money Received', `You received KES ${amt.toLocaleString()} from ${sender.name.split(' ')[0]}.`, recipient._id.toString(), { type: 'money_received', transaction_id: inTx.insertedId.toString() });
-    const updated = await getUserById(req.userId);
-    const kes = n => 'KES ' + Number(n).toLocaleString('en-KE');
-    sendSMS(sender.phone, `BIASHARA LOANS: You sent ${kes(amt)} to ${recipient.name} (${maskPhone(recipient.phone)}). New balance ${kes(updated.balance)}. Ref ${inTx.insertedId.toString().slice(-8).toUpperCase()}.`).catch(() => {});
-    sendSMS(recipient.phone, `BIASHARA LOANS: You received ${kes(amt)} from ${sender.name}. Log in to view your balance.`).catch(() => {});
-    res.json({ balance: updated.balance, recipient: { name: recipient.name, phone: recipient.phone } });
-  } catch (e) { console.error(e); res.status(500).json({ error: 'Transfer failed' }); }
-});
-
-app.get('/health', (req, res) => res.json({ status: 'ok', message: 'Biashara backend is running', version: 'v21-5percent-deposit' }));
-
-// ============ PENDING WITHDRAWALS ============
-app.get('/api/admin/pending-withdrawals', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const pending = await txs.aggregate([
-      { $match: { type: 'withdrawal', status: 'pending' } },
-      { $sort: { created_at: -1 } },
-      {
-        $lookup: {
-          from: 'users', let: { uid: '$user_id' },
-          pipeline: [{ $match: { $expr: { $eq: [{ $toString: '$_id' }, '$$uid'] } } }, { $project: { name: 1, phone: 1, email: 1, balance: 1, kyc_status: 1 } }],
-          as: 'user'
-        }
-      },
-      { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } },
-      { $limit: 100 }
-    ]).toArray();
-    const items = pending.map(t => ({
-      id: t._id.toString(), amount: t.amount, fee: t.fee || calculateFee(t.amount),
-      reference: t.reference, created_at: t.created_at, description: t.description,
-      mpesa_phone: t.mpesa_phone || null, fee_paid: t.fee_paid || false, fee_receipt: t.fee_receipt || null,
-      user: t.user ? { name: t.user.name, phone: t.user.phone, email: t.user.email, balance: t.user.balance, kyc_status: t.user.kyc_status || 'unverified' } : { name: 'Unknown', phone: 'Unknown', email: 'Unknown', balance: 0, kyc_status: 'unverified' }
-    }));
-    res.json({ items });
-  } catch (e) { console.error(e); res.status(500).json({ error: 'Failed to load pending withdrawals' }); }
-});
-
-// ============ AI NOTIFICATION DRAFTER ============
-app.post('/api/admin/ai-draft', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const geminiKey = process.env.GEMINI_API_KEY;
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!geminiKey && !apiKey) return res.status(503).json({ error: 'AI is not set up. Add GEMINI_API_KEY (free) on Render.' });
-    const instruction = String(req.body.instruction || '').trim().slice(0, 600);
-    const category = String(req.body.category || 'general').slice(0, 40);
-    const tone = ['formal', 'friendly', 'celebratory', 'urgent'].includes(req.body.tone) ? req.body.tone : 'friendly';
-    if (!instruction) return res.status(400).json({ error: 'Tell the AI what the message is about' });
-    const system = [
-      'You write customer notifications for Biashara Loans, a Kenyan digital lending company.',
-      'Write clear, polite, professional English suited to Kenyan customers. Tone: ' + tone + '.',
-      'Use the placeholder {name} where the customer first name belongs. Do not invent names.',
-      'Use only facts given in the admin instruction. NEVER invent amounts, dates, fees, interest rates, reference numbers or M-Pesa codes.',
-      'If the instruction includes an M-Pesa code or amount, copy it exactly as given. If it does not, do not mention one.',
-      'Never promise guaranteed approval. Never ask customers to send money or share their PIN or password.',
-      'Title: max 60 characters. Message: max 450 characters. At most two fitting emojis total.',
-      'Reply with ONLY valid JSON: {"title":"...","message":"..."}'
-    ].join(' ');
-    const userText = 'Category: ' + category + '\nAdmin instruction: ' + instruction;
-    let text = '';
-    if (geminiKey) {
-      const models = [process.env.GEMINI_MODEL || 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'].filter((m, i, arr) => arr.indexOf(m) === i);
-      let lastStatus = 0, lastWhy = '', done = false;
-      for (const model of models) {
-        let r, data;
-        try {
-          r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', 'x-goog-api-key': geminiKey },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: system }] },
-              contents: [{ role: 'user', parts: [{ text: userText }] }],
-              generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2000, temperature: 0.7 }
-            }),
-            signal: AbortSignal.timeout(20000)
-          });
-          data = await r.json().catch(() => ({}));
-        } catch (err) { lastStatus = 504; lastWhy = 'timeout'; continue; }
-        if (r.ok) {
-          const parts = (((data.candidates || [])[0] || {}).content || {}).parts || [];
-          text = parts.map(p => p.text || '').join('').replace(/```json|```/g, '').trim();
-          done = true; break;
-        }
-        lastStatus = r.status;
-        lastWhy = (data && data.error && data.error.message) ? String(data.error.message).slice(0, 140) : '';
-        if (![429, 500, 503, 504, 404].includes(r.status)) break;
-      }
-      if (!done) {
-        const busy = [429, 503, 504].includes(lastStatus);
-        return res.status(502).json({ error: busy ? 'Google AI is busy right now. Wait a minute and tap Generate again.' : 'Gemini error ' + lastStatus + (lastWhy ? ': ' + lastWhy : '') });
-      }
-    } else {
-      const r = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens: 600, system, messages: [{ role: 'user', content: userText }] })
-      });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) return res.status(502).json({ error: 'AI service error. Try again.' });
-      text = (data.content || []).map(c => c.text || '').join('').replace(/```json|```/g, '').trim();
-    }
-    let out;
-    try { out = JSON.parse(text); } catch (_) { return res.status(502).json({ error: 'AI reply was not readable. Try again.' }); }
-    const title = String(out.title || '').trim().slice(0, 100);
-    const message = String(out.message || '').trim().slice(0, 1500);
-    if (!title || !message) return res.status(502).json({ error: 'AI returned an empty draft. Try again.' });
-    res.json({ ok: true, title, message });
-  } catch (e) {
-    console.error('AI draft error:', e);
-    const timedOut = e && (e.name === 'TimeoutError' || e.name === 'AbortError');
-    res.status(timedOut ? 504 : 500).json({ error: timedOut ? 'AI took too long. Tap Generate again.' : 'AI draft failed' });
-  }
-});
-
-app.post('/api/admin/approve-withdrawal', auth, async (req, res) => {
-  try {
-    const admin = await getUserById(req.userId);
-    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const { txId, mpesaReceipt } = req.body;
-    if (!txId) return res.status(400).json({ error: 'Missing transaction ID' });
-    if (!/^[A-Z0-9]{10}$/.test(String(mpesaReceipt || '').trim().toUpperCase())) {
-      return res.status(400).json({ error: 'Enter the real 10-character M-Pesa receipt code from the payment SMS' });
-    }
-    const tx = await txs.findOne({ _id: new ObjectId(txId), type: 'withdrawal' });
-    if (!tx) return res.status(404).json({ error: 'Transaction not found' });
-    if (tx.status === 'completed') return res.status(400).json({ error: 'Already completed' });
-    const finalReceipt = String(mpesaReceipt).trim().toUpperCase();
-
-    await txs.updateOne({ _id: tx._id }, {
-      $set: {
-        status: 'completed',
-        mpesa_receipt: finalReceipt,
-        approved_at: new Date(),
-        approved_by: admin._id.toString(),
-        description: 'Withdrawal completed — sent to M-Pesa'
-      }
-    });
-    const user = await users.findOne({ _id: new ObjectId(tx.user_id) });
-    if (user) {
-      notify(user.phone, '✅ Withdrawal Completed', `Your withdrawal of KES ${Number(tx.amount || 0).toLocaleString()} has been sent to your M-Pesa. Receipt: ${finalReceipt}`, tx.user_id);
-      sendSMS(user.phone, `BIASHARA LOANS: Your withdrawal of KES ${Number(tx.amount || 0).toLocaleString()} has been sent to your M-Pesa. M-Pesa code: ${finalReceipt}.`).catch(() => {});
-    }
-    res.json({ ok: true, receipt: finalReceipt });
-  } catch (e) { console.error('Approve withdrawal error:', e); res.status(500).json({ error: 'Approval failed' }); }
-});
-
-// ============ START SERVER ============
-(async () => {
-  try {
-    await connectDB();
-    const server = http.createServer(app);
-    try {
-      const chat = setupChat(server, { db: () => db, users: () => users, auth, getUserById, JWT_SECRET });
-      if (chat && chat.io) chatIo = chat.io;
-    } catch (e) { console.error('Chat setup failed:', e.message); }
-    try {
-      const p = setupPush({ db: () => db, users: () => users });
-      if (p) pushApi = p;
-    } catch (e) { console.error('Push setup failed:', e.message); }
-    try { setupDailyNotify({ db: () => db, users: () => users, notifications: () => notifications, notify, sendSMS, sendPush, sendEmail }); }
-    catch (e) { console.error('Daily notify setup failed:', e.message); }
-
-    server.listen(PORT, () => console.log(`🚀 Biashara backend running on port ${PORT}`));
-  } catch (e) {
-    console.error('❌ Startup failed:', e);
-    process.exit(1);
-  }
-})();
