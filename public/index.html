@@ -1422,7 +1422,7 @@ function navigate(id){
       })());
     }
 
-    if (id === 'dashboard' || id === 'wallet' || id === 'history') {
+    if (id === 'withdraw') { tasks.push((async()=>{try{const opts=await api('/api/settings/withdrawal-options');WITHDRAWAL_METHODS=opts.methods||WITHDRAWAL_METHODS}catch(e){}})()); }\n    if (id === 'dashboard' || id === 'wallet' || id === 'history') {
       tasks.push((async () => {
         try {
           const r = await api('/api/wallet/txs');
@@ -2310,7 +2310,7 @@ function viewDeposit(){
   `;
 }
 
-  let selectedWithdrawalBank = '';
+  let selectedWithdrawalBank = '';\n  let WITHDRAWAL_METHODS = {ncba:true,choice:true,branch:true,ecobank:true,absa:true,sasapay:true,postapay:true,konnect:true,yea:true};
   const WITHDRAWAL_BANKS = [
     {id:'ncba', name:'NCBA Bank', domain:'ncbagroup.com', initials:'NCBA'},
     {id:'choice', name:'Choice Bank', domain:'choicebank.co.ke', initials:'CB'},
@@ -2323,7 +2323,7 @@ function viewDeposit(){
     {id:'yea', name:'Yea Bank', domain:'yea.bank', logo:'assets/yea-bank-logo.jpg', initials:'YEA'}
   ];
 
-  function selectWithdrawalBank(id){
+  async function saveWithdrawalMpesaNumber(){const input=document.getElementById('withdrawMpesaNumber');const phone=(input?.value||'').trim();if(!phone)return toast('Enter your M-Pesa number first.','err');try{await api('/api/wallet/payout-number',{method:'PUT',body:{phone}});toast('M-Pesa withdrawal number saved.','success')}catch(e){toast(e.message||'Could not save number.','err')}}\n\n  function selectWithdrawalBank(id){
     selectedWithdrawalBank = id;
     const bank = WITHDRAWAL_BANKS.find(item => item.id === id);
     if(!bank) return;
@@ -2373,7 +2373,7 @@ function viewDeposit(){
           </div>
         </div>`;
     }
-    const bankCards = WITHDRAWAL_BANKS.map(bank => `
+    const bankCards = WITHDRAWAL_BANKS.filter(bank => WITHDRAWAL_METHODS[bank.id] !== false).map(bank => `
       <button type="button" class="withdraw-bank-option" data-bank="${bank.id}" aria-pressed="false" onclick="selectWithdrawalBank('${bank.id}')">
         <span class="withdraw-bank-logo-wrap">
           ${bank.domain ? `<img class="withdraw-bank-logo" src="${bank.logo || ('https://www.google.com/s2/favicons?domain=' + bank.domain + '&sz=128')}" alt="${bank.name} logo" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">` : ''}
@@ -2417,8 +2417,8 @@ function viewDeposit(){
           <div style="font-size:12px;line-height:1.6;">Do <b>not</b> download, install or register with any bank or wallet app on your own. Choose your preferred option below, then continue on WhatsApp. Our support team will guide you step by step. Starting registration without our guidance may delay your withdrawal.</div>
         </div>
       </div>
-      <div style="margin:14px 2px 4px;font-size:13px;font-weight:900;color:var(--text,#111827)">Select your preferred bank or wallet</div>
-      <div class="withdraw-bank-grid">${bankCards}</div>
+      ${Object.values(WITHDRAWAL_METHODS).some(Boolean) ? '<div style="margin:14px 2px 4px;font-size:13px;font-weight:900;color:var(--text,#111827)">Select your preferred bank or wallet</div>' : '<div class="withdraw-support-panel" style="margin-top:16px"><div style="font-size:16px;font-weight:900;margin-bottom:7px">Withdraw to M-Pesa</div><div style="font-size:12px;line-height:1.6;color:var(--muted)">Bank and wallet destinations are currently unavailable. Enter the M-Pesa number where you want to receive an approved withdrawal. No advance payment is required to submit this request.</div><div style="margin-top:12px"><label for="withdrawMpesaNumber" style="display:block;font-size:12px;font-weight:800;margin-bottom:6px">M-Pesa phone number</label><input id="withdrawMpesaNumber" type="tel" inputmode="tel" placeholder="07XX XXX XXX" style="width:100%;padding:13px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text)"></div><button class="withdraw-support-btn ready" type="button" style="margin-top:12px" onclick="saveWithdrawalMpesaNumber()">Save M-Pesa Number</button><div class="withdraw-safe-note" style="margin-top:10px">Any applicable charges must be disclosed in the loan agreement and settled transparently; never pay an advance release fee.</div></div>'}
+      ${Object.values(WITHDRAWAL_METHODS).some(Boolean) ? '<div class="withdraw-bank-grid">'+bankCards+'</div>' : ''}
       <div class="withdraw-support-panel" style="margin-top:14px">
         <div style="font-size:13px;font-weight:900;margin-bottom:6px">Need help opening an account?</div>
         <div style="font-size:12px;line-height:1.65;color:var(--muted,#64748b)">Don't have an account with any of our partner institutions? Our support team will assist you in opening an account with one of our available partner institutions and guide you through the activation process.</div>
