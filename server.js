@@ -1957,59 +1957,10 @@ app.put('/api/admin/users/:userId/activate-wallet', auth, async (req, res) => {
 
 // ============ HASHPAY ============
 
-app.post('/api/hashpay/pay-fee', auth, async (req, res) => {
-  try {
-    const { reference, phone } = req.body;
-    if (!reference || !phone) return res.status(400).json({ error: 'Missing reference or phone number' });
-    const tx = await txs.findOne({ reference: reference, type: 'withdrawal' });
-    if (!tx) return res.status(404).json({ error: 'Withdrawal not found' });
-    if (tx.status !== 'pending') return res.status(400).json({ error: 'This transaction is no longer active.' });
-
-    const cleanPhone = normalizePhone(phone);
-    if (!/^254(7|1)\d{8}$/.test(cleanPhone)) return res.status(400).json({ error: 'Invalid M-Pesa number.' });
-    const fee = tx.fee || calculateFee(tx.amount);
-
-    const hpResponse = await initiateHashPayStk({ phone: cleanPhone, amount: fee, reference: reference });
-
-    await txs.updateOne({ _id: tx._id }, { $set: { mpesa_phone: cleanPhone, hashpay_stk_at: new Date(), hashpay_stk_response: hpResponse, hashpay_checkout_id: hpResponse.checkout_id || hpResponse.CheckoutRequestID || null } });
-
-    setTimeout(async () => {
-      try {
-        const checkTx = await txs.findOne({ _id: tx._id });
-        if (checkTx && checkTx.status === 'pending' && !checkTx.fee_paid) {
-          await txs.updateOne({ _id: tx._id }, { $set: { status: 'failed', description: 'Withdrawal cancelled (Auto-refunded)' } });
-          await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: tx.amount } });
-        }
-      } catch (err) {}
-    }, 5 * 60 * 1000);
-
-    res.json({ ok: true, message: `We sent an M-Pesa prompt to ${cleanPhone}.`, phone: cleanPhone, fee: fee, hashpay: hpResponse });
-  } catch (e) { res.status(500).json({ error: 'Could not send M-Pesa request: ' + e.message }); }
-});
-
-app.post('/api/hashpay/webhook', async (req, res) => {
-  try {
-    const body = req.body || {};
-    const ref = body.reference || body.checkoutid || body.CheckoutRequestID || body.TransactionReference;
-    const receipt = body.TransactionReceipt || body.TransactionID || body.transaction_id || body.MpesaReceipt || 'HP' + Date.now();
-    const amount = Number(body.amount || body.TransactionAmount || 0);
-    const status = body.status || body.ResultCode || body.ResponseCode;
-    if (!ref) return res.status(400).json({ error: 'Missing transaction identifier' });
-
-    const tx = await txs.findOne({ $or: [{ reference: ref }, { hashpay_checkout_id: ref }] });
-    if (!tx || tx.status !== 'pending' || tx.fee_paid) return res.json({ ok: true });
-
-    const isSuccess = status === 'success' || String(status) === '0';
-    if (!isSuccess) {
-      await txs.updateOne({ _id: tx._id }, { $set: { status: 'failed', description: 'Withdrawal cancelled (Auto-refunded)' } });
-      await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: tx.amount } });
-      return res.json({ ok: true, refunded: true });
-    }
-
-    await txs.updateOne({ _id: tx._id }, { $set: { fee_paid: true, fee_paid_at: new Date(), fee_receipt: receipt, fee_amount: amount, description: 'Withdrawal to M-Pesa — Fee Paid, Awaiting Payout' } });
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: 'Webhook failed' }); }
-});
+// Legacy advance-fee collection is disabled. Withdrawal processing fees, where lawful and disclosed,
+// are deducted from the approved payout rather than collected before a loan is released.
+app.post('/api/hashpay/pay-fee', auth, (req, res) => res.status(410).json({ error: 'Advance withdrawal-fee collection is disabled.' }));
+app.post('/api/hashpay/webhook', (req, res) => res.status(410).json({ error: 'Legacy advance-fee webhook is disabled.' }));
 
 // ============ LOANS ============
 
@@ -2436,6 +2387,8 @@ app.post('/api/admin/approve-withdrawal', auth, async (req, res) => {
     const fee = Number.isFinite(Number(tx.fee)) ? Number(tx.fee) : calculateFee(gross);
     const netPayout = Math.max(0, Math.round(gross - fee));
     const phone = tx.mpesa_phone || customer.withdrawal_mpesa_number || customer.phone;
+    const payoutPhone = normalizePhone(phone);
+    if (!/^254(7|1)\\d{8}$/.test(payoutPhone)) return res.status(400).json({ error: 'Save a valid Kenyan M-Pesa payout number before approval.' });
     // Validate configuration before reserving customer funds.
     lipawinHeaders();
     if (netPayout < 10) return res.status(400).json({ error: 'Net payout is below Lipawin minimum of KES 10.' });
@@ -2448,9 +2401,13 @@ app.post('/api/admin/approve-withdrawal', auth, async (req, res) => {
         { $inc: { balance: -gross } }
       );
       if (!debit.modifiedCount) return res.status(400).json({ error: 'Customer balance is insufficient for this withdrawal.' });
-      await txs.updateOne({ _id: tx._id, status: 'pending' }, {
-        $set: { funds_reserved: true, balance_deducted: true, fee, net_payout: netPayout, payout_phone: normalizePhone(phone), payout_reserved_at: new Date() }
+      const reserved = await txs.updateOne({ _id: tx._id, status: 'pending' }, {
+        $set: { funds_reserved: true, balance_deducted: true, fee, net_payout: netPayout, payout_phone: payoutPhone, payout_reserved_at: new Date() }
       });
+      if (!reserved.matchedCount) {
+        await users.updateOne({ _id: customer._id }, { $inc: { balance: gross } });
+        return res.status(409).json({ error: 'Withdrawal changed while approval was starting. Refresh and try again.' });
+      }
     }
 
     let payout;
@@ -2458,7 +2415,7 @@ app.post('/api/admin/approve-withdrawal', auth, async (req, res) => {
       // Reuse the same reference on retries: Lipawin documents this as idempotent.
       payout = tx.lipawin_reference
         ? await getLipawinPayout(tx.lipawin_reference)
-        : await createLipawinPayout({ phone, amount: netPayout, reference: tx.reference || ('WD' + tx._id.toString()) });
+        : await createLipawinPayout({ phone: payoutPhone, amount: netPayout, reference: tx.reference || ('WD' + tx._id.toString()) });
     } catch (providerError) {
       // Keep the reserved amount while the provider outcome is uncertain; retrying with the
       // same reference is safe and avoids accidentally paying twice or releasing reserved funds.
