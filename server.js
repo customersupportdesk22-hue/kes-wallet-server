@@ -1598,7 +1598,7 @@ app.post('/api/wallet/withdraw', auth, async (req, res) => {
     if (user.balance < amt) return res.status(400).json({ error: 'Insufficient balance' });
 
     const existingPending = await txs.findOne({ user_id: req.userId, type: 'withdrawal', status: 'pending' });
-    if (existingPending) return res.json({ balance: user.balance, reference: existingPending.reference, fee: existingPending.fee, amount: existingPending.amount, feePayable: existingPending.fee, message: `You already have a pending withdrawal.` });
+    if (existingPending) return res.json({ balance: user.balance, reference: existingPending.reference, fee: existingPending.fee, amount: existingPending.amount, netPayout: Number(existingPending.amount || 0), feePayable: 0, message: `You already have a pending withdrawal. The full requested amount remains the payout; no advance fee is required.` });
 
     const activeLoan = await loans.findOne({ user_id: req.userId, status: 'active' }, { sort: { created_at: -1 } });
     if (activeLoan && Math.abs(amt - activeLoan.amount) > 0.01) return res.status(400).json({ error: `You must withdraw the full loan amount.`, loan_amount: activeLoan.amount, must_withdraw_full: true });
