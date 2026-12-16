@@ -1554,7 +1554,7 @@ function viewDashboard(){
     <button class="btn btn-ghost" data-nav="deposit" style="display:flex; justify-content:center; align-items:center; gap:6px;">
       <i data-lucide="arrow-down-left" style="width:16px; height:16px;"></i> Deposit
     </button>
-    <button class="btn btn-primary" data-nav="withdraw" style="display:flex; justify-content:center; align-items:center; gap:6px;">
+    <button class="btn btn-primary" onclick="handleWithdrawTap()" style="display:flex; justify-content:center; align-items:center; gap:6px;">
       <i data-lucide="arrow-up-right" style="width:16px; height:16px;"></i> Withdraw
     </button>
   </div>
@@ -1968,7 +1968,7 @@ function viewWallet(){
         <div style="font-size:11px;color:rgba(255,255,255,.78);">Kenya Shillings (KSh)</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;">
           <button class="btn" data-nav="deposit" style="background:#fff;color:#065f46;border:0;border-radius:13px;padding:13px 10px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:7px;"><i data-lucide="arrow-down-left" style="width:17px;height:17px;"></i> Deposit</button>
-          <button class="btn" data-nav="withdraw" style="background:#2563eb;color:#fff;border:0;border-radius:13px;padding:13px 10px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:7px;"><i data-lucide="arrow-up-right" style="width:17px;height:17px;"></i> Withdraw</button>
+          <button class="btn" onclick="handleWithdrawTap()" style="background:#2563eb;color:#fff;border:0;border-radius:13px;padding:13px 10px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:7px;"><i data-lucide="arrow-up-right" style="width:17px;height:17px;"></i> Withdraw</button>
         </div>
       </div>
     </div>
