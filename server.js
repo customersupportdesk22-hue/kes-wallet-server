@@ -380,14 +380,23 @@ function makeRef() {
 
 function calculateFee(amount) {
   const amt = Number(amount) || 0;
-  if (amt < 5000) return 400;
-  if (amt <= 10000) return 400;
-  if (amt <= 15000) return 600;
-  if (amt <= 20000) return 800;
-  if (amt <= 25000) return 1000;
-  if (amt <= 50000) return 1500;
-  if (amt <= 100000) return 2000;
-  return 3000;
+  if (!Number.isFinite(amt) || amt <= 0) return 0;
+  return Math.round(amt * 0.05 * 100) / 100;
+}
+
+// ============ 5% DEPOSIT REQUIREMENT ============
+const REQUIRED_DEPOSIT_RATE = 0.05;
+
+function requiredDepositFor(amount) {
+  return Math.round(Number(amount) * REQUIRED_DEPOSIT_RATE * 100) / 100;
+}
+
+async function depositedForLoan(userId, loanId) {
+  const agg = await walletDeposits.aggregate([
+    { $match: { user_id: String(userId), loan_id: String(loanId), status: 'completed' } },
+    { $group: { _id: null, total: { $sum: '$amount' } } }
+  ]).toArray();
+  return agg[0]?.total || 0;
 }
 
 function generateReferralCode(name) {
