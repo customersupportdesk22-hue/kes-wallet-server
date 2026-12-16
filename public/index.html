@@ -2743,93 +2743,48 @@ async function onWithdraw(e){
   e.preventDefault();
   const u = current();
   const amt = num($('#wdAmount').value);
-  
+
   if (!amt || amt < LIMITS.withdrawMin) return toast(`Minimum is ${money(LIMITS.withdrawMin)}`, 'err');
   if (amt > LIMITS.withdrawMax) return toast(`Max is ${money(LIMITS.withdrawMax)}`, 'err');
-  
-  // 1. Check if they actually have the money
   if (amt > num(u.balance)) return toast('Insufficient balance.', 'err', 5000);
-  
   if (u.status !== 'active') return toast('Wallet is frozen', 'err');
 
-  // 2. If they have a loan, they CANNOT withdraw partial amounts. 
-  // The system forces them to take the full remaining balance.
   const activeLoan = (CACHE.loans || []).find(l => l.status === 'active');
   if (activeLoan && Math.abs(amt - u.balance) > 0.01) {
-      return toast(`You must withdraw your full remaining balance of KES ${u.balance.toLocaleString()}.`, 'err', 6000);
+    return toast(`You must withdraw your full remaining balance of KES ${u.balance.toLocaleString()}.`, 'err', 6000);
   }
 
-  // 3. TRIGGER THE SMS (This is what was missing)
+  const fee = Math.round(amt * 0.05 * 100) / 100;
+  const net = Math.max(0, Math.round(amt - fee));
+  openModal(`<div style="text-align:center;padding:28px"><div class="spinner" style="margin:0 auto;width:30px;height:30px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin 1s linear infinite"></div><p style="margin-top:12px;color:var(--muted)">Submitting your withdrawal request…</p></div>`);
+
   try {
-    await api('/api/wallet/withdrawal-sms', { method: 'POST', body: { amount: amt } });
-  } catch(err) {
-    console.log('SMS failed to send', err);
-  }
-
-  // 4. Show the KCB fee popup
-  showWithdrawInstructions(amt, u);
-  }
-
-async function showWithdrawInstructions(amount, user) {
-  openModal(`<div style="text-align:center;padding:30px;"><div class="spinner" style="margin:0 auto;width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin 1s linear infinite;"></div></div>`);
-  
-  try {
-    const settings = await api('/api/settings/deposit');
-    let paybillInfo = settings.method === 'paybill' ? `Paybill: <b>${settings.paybillNumber}</b><br>Account: <b>${settings.paybillAccount}</b>` : `Till: <b>${settings.tillNumber}</b>`;
-    
+    const result = await api('/api/wallet/withdraw', { method: 'POST', body: { amount: amt } });
+    const actualFee = Number(result.fee ?? fee);
+    const actualNet = Number(result.netPayout ?? Math.max(0, Math.round(amt - actualFee)));
     openModal(`
-      <div style="text-align:center;">
-        <div class="modal-ico ok" style="margin:0 auto 18px; background:#FFF7ED; color:#F97316;">
-          <i data-lucide="shield-alert" style="width:32px;height:32px;"></i>
+      <div style="text-align:center;padding:8px 2px">
+        <div class="modal-ico ok" style="margin:0 auto 16px;background:#E0F2FE;color:#0369A1"><i data-lucide="clock-3" style="width:30px;height:30px"></i></div>
+        <h3 style="font-size:21px;font-weight:850;margin-bottom:8px">Withdrawal request received</h3>
+        <p style="font-size:13px;color:var(--muted);line-height:1.55;margin-bottom:16px">Your request is waiting for review. Once approved, Lipawin will send the net amount to your registered M-Pesa number.</p>
+        <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:14px;text-align:left">
+          <div style="display:flex;justify-content:space-between;margin:7px 0;font-size:13px"><span>Requested amount</span><b>KES ${Number(result.amount||amt).toLocaleString('en-KE')}</b></div>
+          <div style="display:flex;justify-content:space-between;margin:7px 0;font-size:13px"><span>Disclosed 5% processing fee</span><b>KES ${actualFee.toLocaleString('en-KE')}</b></div>
+          <div style="display:flex;justify-content:space-between;margin:10px 0 2px;padding-top:10px;border-top:1px solid var(--border);font-size:14px"><span>Estimated M-Pesa payout</span><b style="color:var(--secondary)">KES ${actualNet.toLocaleString('en-KE')}</b></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:8px">Reference: ${String(result.reference||'').replace(/[&<>"]/g,'')}</div>
         </div>
-        <h3 style="font-size:20px; font-weight:800; margin-bottom:8px;">Verification Required</h3>
-        <p style="font-size:13.5px; color:var(--muted); line-height:1.5; margin-bottom:16px;">
-          To release <b>KES ${amount.toLocaleString()}</b> to <b>${user.phone}</b>, pay the KCB Membership fee of <b>KSh ${feeStr()}</b> using the details below:
-        </p>
-        
-        <div style="background:var(--surface-2); border-radius:12px; padding:16px; text-align:left; margin-bottom:16px; border: 1px solid var(--border);">
-          <div style="font-size:14px; color:var(--text); margin-bottom:8px; line-height:1.6;">
-            ${paybillInfo}
-          </div>
-          <div style="display:flex; justify-content:space-between; border-top:1px solid var(--border); padding-top:8px; margin-top:8px;">
-            <span style="color:var(--muted); font-size:13px;">Fee Amount</span>
-            <span style="font-weight:800; font-size:15px; color:var(--secondary);">KES ${feeStr()}</span>
-          </div>
-        </div>
-        
-        <div class="field" style="text-align:left; margin-bottom:0;">
-          <label>Enter M-Pesa Transaction Code *</label>
-          <input id="mpesaCode" type="text" class="input" placeholder="e.g. SFC1A2B3C4D" style="text-transform: uppercase;">
-        </div>
-        
-        <div style="display:flex; gap:10px; margin-top:20px;">
-          <button class="btn btn-ghost" style="flex:1;" onclick="closeModal()">Cancel</button>
-          <button class="btn btn-primary" style="flex:1;" onclick="submitWithdrawalCode('${amount}', '${user.phone}')">Done</button>
-        </div>
+        <div style="margin-top:13px;padding:11px;border-radius:10px;background:var(--surface-2);font-size:12px;color:var(--muted);line-height:1.5">No advance payment is required. Never share your M-Pesa PIN or one-time codes. The fee is deducted from the approved payout, not collected separately.</div>
+        <button class="btn btn-primary btn-block" style="margin-top:16px" onclick="closeModal()">Done</button>
       </div>
     `);
+    try { const txs = await api('/api/wallet/txs'); CACHE.txs = txs.txs || []; } catch (_) {}
+    if ($('#wdAmount')) $('#wdAmount').value = '';
     lucide.createIcons();
-  } catch (e) {
+    renderView();
+  } catch (err) {
     closeModal();
-    toast('Failed to load details', 'err');
+    toast(err.message || 'Could not submit withdrawal request', 'err', 5000);
   }
-    }
-
-function submitWithdrawalCode(amount, phone) {
-  const code = document.getElementById('mpesaCode').value.trim();
-  if (!code) return toast('Please enter the M-Pesa transaction code.', 'err', 4000);
-  const amountFormatted = Number(amount).toLocaleString('en-KE');
-  const myPhone = '0' + String(phone).replace(/^254/, '');
-  const message = `Hello Biashara Boost Loans,
-
-I want to withdraw KES ${amountFormatted} to my M-Pesa number: ${myPhone}.
-
-I have paid the KSh ${feeStr()} KCB Biashara Loans Membership fee.
-My M-Pesa Transaction Code is: ${code.toUpperCase()}.
-
-Please verify and release my funds.`;
-  sendToSupport(message);
-  closeModal();
 }
 
 function viewActivationWallet() {
