@@ -2246,6 +2246,8 @@ app.get('/api/admin/pending-withdrawals', auth, async (req, res) => {
       id: t._id.toString(),
       amount: t.amount,
       fee: t.fee || calculateFee(t.amount),
+      net_payout: Number.isFinite(Number(t.net_payout)) ? Number(t.net_payout) : Math.max(0, Number(t.amount || 0) - (t.fee || calculateFee(t.amount))),
+      fee_percent: 5,
       reference: t.reference,
       created_at: t.created_at,
       description: t.description,
