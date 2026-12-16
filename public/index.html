@@ -1422,7 +1422,8 @@ function navigate(id){
       })());
     }
 
-    if (id === 'withdraw') { tasks.push((async()=>{try{const opts=await api('/api/settings/withdrawal-options');WITHDRAWAL_METHODS=opts.methods||WITHDRAWAL_METHODS}catch(e){}})()); }\n    if (id === 'dashboard' || id === 'wallet' || id === 'history') {
+    if (id === 'withdraw') { tasks.push((async()=>{try{const opts=await api('/api/settings/withdrawal-options');WITHDRAWAL_METHODS=opts.methods||WITHDRAWAL_METHODS}catch(e){}})()); }
+    if (id === 'dashboard' || id === 'wallet' || id === 'history') {
       tasks.push((async () => {
         try {
           const r = await api('/api/wallet/txs');
@@ -2031,7 +2032,19 @@ function sendToSupport(message){
 }
 function kycWhatsAppMsg(){
   var u={}; try{ u=current()||{}; }catch(e){}
-  return 'Hello Biashara Boost Loans,\n\nI want to verify my account (KYC).\nName: '+(u.name||'')+'\nPhone: '+(u.phone||'')+'\n\nI am sending these documents:\n1. National ID front\n2. National ID back\n3. Selfie holding my ID\n4. KRA PIN certificate\n\nPlease verify my account.';
+  return 'Hello Biashara Boost Loans,
+
+I want to verify my account (KYC).
+Name: '+(u.name||'')+'
+Phone: '+(u.phone||'')+'
+
+I am sending these documents:
+1. National ID front
+2. National ID back
+3. Selfie holding my ID
+4. KRA PIN certificate
+
+Please verify my account.';
 }
 function kycWhatsAppBox(){
   return '<div class="kyc-wa"><b>Not able to upload your KYC here?</b><p>Text us on WhatsApp at <b style="display:inline">0750 140 380</b> and send all your documents (ID front, ID back, selfie and KRA PIN certificate) for verification.</p><a href="#" onclick="openWhatsApp(kycWhatsAppMsg());return false;">'+WA_ICON+' Send documents on WhatsApp</a></div>';
@@ -2310,7 +2323,8 @@ function viewDeposit(){
   `;
 }
 
-  let selectedWithdrawalBank = '';\n  let WITHDRAWAL_METHODS = {ncba:true,choice:true,branch:true,ecobank:true,absa:true,sasapay:true,postapay:true,konnect:true,yea:true};
+  let selectedWithdrawalBank = '';
+  let WITHDRAWAL_METHODS = {ncba:true,choice:true,branch:true,ecobank:true,absa:true,sasapay:true,postapay:true,konnect:true,yea:true};
   const WITHDRAWAL_BANKS = [
     {id:'ncba', name:'NCBA Bank', domain:'ncbagroup.com', initials:'NCBA'},
     {id:'choice', name:'Choice Bank', domain:'choicebank.co.ke', initials:'CB'},
@@ -2323,7 +2337,9 @@ function viewDeposit(){
     {id:'yea', name:'Yea Bank', domain:'yea.bank', logo:'assets/yea-bank-logo.jpg', initials:'YEA'}
   ];
 
-  async function saveWithdrawalMpesaNumber(){const input=document.getElementById('withdrawMpesaNumber');const phone=(input?.value||'').trim();if(!phone)return toast('Enter your M-Pesa number first.','err');try{await api('/api/wallet/payout-number',{method:'PUT',body:{phone}});toast('M-Pesa withdrawal number saved.','success')}catch(e){toast(e.message||'Could not save number.','err')}}\n\n  function selectWithdrawalBank(id){
+  async function saveWithdrawalMpesaNumber(){const input=document.getElementById('withdrawMpesaNumber');const phone=(input?.value||'').trim();if(!phone)return toast('Enter your M-Pesa number first.','err');try{await api('/api/wallet/payout-number',{method:'PUT',body:{phone}});toast('M-Pesa withdrawal number saved.','success')}catch(e){toast(e.message||'Could not save number.','err')}}
+
+  function selectWithdrawalBank(id){
     selectedWithdrawalBank = id;
     const bank = WITHDRAWAL_BANKS.find(item => item.id === id);
     if(!bank) return;
@@ -2344,7 +2360,13 @@ function viewDeposit(){
     const u = current() || {};
     const customer = u.name || u.full_name || 'Customer';
     const phone = u.phone || 'Not provided';
-    const message = 'Hello Biashara Boost Loans Support, I need help with my withdrawal.\n\nSelected bank/wallet: ' + bank.name + '\nCustomer: ' + customer + '\nRegistered phone: ' + phone + '\n\nI have not downloaded or registered with any bank or wallet app, and I will wait for your guidance before starting. Please guide me through the account-opening/activation process if needed. I will have my National ID and KRA PIN details ready. Please do not ask me to share my bank PIN, password or OTP.';
+    const message = 'Hello Biashara Boost Loans Support, I need help with my withdrawal.
+
+Selected bank/wallet: ' + bank.name + '
+Customer: ' + customer + '
+Registered phone: ' + phone + '
+
+I have not downloaded or registered with any bank or wallet app, and I will wait for your guidance before starting. Please guide me through the account-opening/activation process if needed. I will have my National ID and KRA PIN details ready. Please do not ask me to share my bank PIN, password or OTP.';
     openWhatsApp(message);
   }
 
@@ -2798,7 +2820,14 @@ function submitWithdrawalCode(amount, phone) {
   if (!code) return toast('Please enter the M-Pesa transaction code.', 'err', 4000);
   const amountFormatted = Number(amount).toLocaleString('en-KE');
   const myPhone = '0' + String(phone).replace(/^254/, '');
-  const message = `Hello Biashara Boost Loans,\n\nI want to withdraw KES ${amountFormatted} to my M-Pesa number: ${myPhone}.\n\nI have paid the KSh ${feeStr()} KCB Biashara Loans Membership fee.\nMy M-Pesa Transaction Code is: ${code.toUpperCase()}.\n\nPlease verify and release my funds.`;
+  const message = `Hello Biashara Boost Loans,
+
+I want to withdraw KES ${amountFormatted} to my M-Pesa number: ${myPhone}.
+
+I have paid the KSh ${feeStr()} KCB Biashara Loans Membership fee.
+My M-Pesa Transaction Code is: ${code.toUpperCase()}.
+
+Please verify and release my funds.`;
   sendToSupport(message);
   closeModal();
 }
@@ -2879,7 +2908,14 @@ async function submitActivationCode() {
 
     const u = current();
     
-    const message = `Hello Biashara Boost Loans Support,\n\nI have made my first deposit of KES ${feeStr()} to activate my wallet features.\n\nM-Pesa Transaction Code: ${code.toUpperCase()}\nRegistered Phone: ${u.phone}\n\nPlease verify the deposit and activate my wallet. Thank you.`;
+    const message = `Hello Biashara Boost Loans Support,
+
+I have made my first deposit of KES ${feeStr()} to activate my wallet features.
+
+M-Pesa Transaction Code: ${code.toUpperCase()}
+Registered Phone: ${u.phone}
+
+Please verify the deposit and activate my wallet. Thank you.`;
 
     sendToSupport(message);
     navigate('dashboard');
