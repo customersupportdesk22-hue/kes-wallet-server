@@ -2364,6 +2364,12 @@ function viewDeposit(){
     }
   }
 
+  // Opens the existing bank chooser screen (rendered by viewWithdraw).
+  function openWithdrawBanksScreen() {
+    if (typeof navigate === 'function') navigate('withdraw');
+    else { view = 'withdraw'; renderView(); }
+  }
+
   async function handleWithdrawTap() {
     const headers = { 'Authorization': 'Bearer ' + localStorage.getItem('token'), 'Content-Type': 'application/json' };
     try {
