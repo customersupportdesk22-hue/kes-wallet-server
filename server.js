@@ -574,6 +574,8 @@ async function createCustomerAccount({ name, email, norm, county, hash, idNumber
       pwa_installed: false, is_email_verified: true, ...(extra || {}),
       created_at: new Date(),
       wallet_activated: false,
+      bank_selected: null,
+      bank_opened: false,
       features: { savings: false, insurance: false, bills: false, airtime: false, scan: false }
     });
 
