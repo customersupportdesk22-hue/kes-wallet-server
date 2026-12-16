@@ -1608,14 +1608,14 @@ app.post('/api/wallet/withdraw', auth, async (req, res) => {
     const ref = makeRef();
     await txs.insertOne({
       user_id: req.userId, type: 'withdrawal', amount: amt, fee: fee, net_payout: netPayout,
-      fee_disclosure: '5% withdrawal processing fee, disclosed before confirmation',
+      fee_disclosure: '5% estimate shown separately for transparency only; not deducted from payout and not a condition of loan release',
       description: 'Withdrawal request — Awaiting admin review',
       reference: ref, status: 'pending', funds_reserved: false, mpesa_receipt: null, created_at: new Date()
     });
 
-    notify(user.phone, 'Withdrawal Request Received', `Your withdrawal request for KES ${amt.toLocaleString()} is awaiting review. Disclosed 5% processing fee: KES ${fee.toLocaleString()}. Estimated net payout: KES ${netPayout.toLocaleString()}.`, req.userId);
+    notify(user.phone, 'Withdrawal Request Received', `Your full withdrawal request for KES ${amt.toLocaleString()} is awaiting review. A separate 5% estimate of KES ${fee.toLocaleString()} is shown for transparency only; it is not deducted from your payout and is not required to receive an approved loan.`, req.userId);
 
-    res.json({ balance: user.balance, reference: ref, fee, amount: amt, netPayout, feePayable: fee, message: 'Withdrawal request received and awaiting review. No funds have been deducted.' });
+    res.json({ balance: user.balance, reference: ref, fee, amount: amt, netPayout: amt, feePayable: 0, message: 'Withdrawal request received and awaiting review. No funds have been deducted; the full approved amount remains the payout.' });
   } catch (e) { res.status(500).json({ error: 'Withdrawal failed' }); }
 });
 
@@ -2195,7 +2195,7 @@ app.get('/api/admin/pending-withdrawals', auth, async (req, res) => {
       status: t.status,
       amount: t.amount,
       fee: t.fee || calculateFee(t.amount),
-      net_payout: Number.isFinite(Number(t.net_payout)) ? Number(t.net_payout) : Math.max(0, Number(t.amount || 0) - (t.fee || calculateFee(t.amount))),
+      net_payout: Number(t.amount || 0),
       fee_percent: 5,
       reference: t.reference,
       created_at: t.created_at,
@@ -2323,7 +2323,7 @@ app.post('/api/admin/approve-withdrawal', auth, async (req, res) => {
     if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
     const { txId, mpesaReceipt } = req.body;
     if (!txId || !ObjectId.isValid(txId)) return res.status(400).json({ error: 'Missing or invalid transaction ID' });
-    if (!mpesaReceipt || !/^[A-Z0-9]{8,20}$/i.test(String(mpesaReceipt).trim())) return res.status(400).json({ error: 'Enter the M-Pesa receipt for the net payout you have actually sent.' });
+    if (!mpesaReceipt || !/^[A-Z0-9]{8,20}$/i.test(String(mpesaReceipt).trim())) return res.status(400).json({ error: 'Enter the M-Pesa receipt for the full payout you have actually sent.' });
     const tx = await txs.findOne({ _id: new ObjectId(txId), type: 'withdrawal' });
     if (!tx) return res.status(404).json({ error: 'Withdrawal not found' });
     if (tx.status === 'completed') return res.json({ ok: true, status: 'Success', receipt: tx.mpesa_receipt || null, already_completed: true });
@@ -2332,10 +2332,10 @@ app.post('/api/admin/approve-withdrawal', auth, async (req, res) => {
     if (!customer) return res.status(404).json({ error: 'Customer not found' });
     const gross = Number(tx.amount || 0);
     const fee = Number.isFinite(Number(tx.fee)) ? Number(tx.fee) : calculateFee(gross);
-    const netPayout = Math.max(0, Math.round(gross - fee));
+    const netPayout = gross; // Customer receives the full approved withdrawal; fee is not deducted or required upfront.
     const payoutPhone = normalizePhone(tx.mpesa_phone || customer.withdrawal_mpesa_number || customer.phone);
     if (!/^254(7|1)\d{8}$/.test(payoutPhone)) return res.status(400).json({ error: 'Save a valid Kenyan M-Pesa payout number before approval.' });
-    if (netPayout < 10) return res.status(400).json({ error: 'Net payout must be at least KES 10.' });
+    if (netPayout < 10) return res.status(400).json({ error: 'Payout must be at least KES 10.' });
     const wasAlreadyDebited = tx.funds_reserved === true || tx.balance_deducted === true || String(tx.description || '').includes('Pending Verification');
     if (!wasAlreadyDebited) {
       const debit = await users.updateOne({ _id: customer._id, balance: { $gte: gross } }, { $inc: { balance: -gross } });
@@ -2343,14 +2343,14 @@ app.post('/api/admin/approve-withdrawal', auth, async (req, res) => {
     }
     const completed = await txs.updateOne(
       { _id: tx._id, status: 'pending' },
-      { $set: { status: 'completed', funds_reserved: true, balance_deducted: true, fee, fee_percent: 5, net_payout: netPayout, payout_phone: payoutPhone, mpesa_receipt: String(mpesaReceipt).trim().toUpperCase(), description: 'Approved; net payout manually sent by admin', approved_at: new Date(), approved_by: req.userId, completed_at: new Date() } }
+      { $set: { status: 'completed', funds_reserved: true, balance_deducted: true, fee, fee_percent: 5, net_payout: netPayout, payout_phone: payoutPhone, mpesa_receipt: String(mpesaReceipt).trim().toUpperCase(), description: 'Approved; full withdrawal amount manually sent by admin', approved_at: new Date(), approved_by: req.userId, completed_at: new Date() } }
     );
     if (!completed.modifiedCount) {
       if (!wasAlreadyDebited) await users.updateOne({ _id: customer._id }, { $inc: { balance: gross } });
       return res.status(409).json({ error: 'Withdrawal changed during approval. Verify the M-Pesa transaction before retrying.' });
     }
-    await sendSMS(customer.phone, `KES Wallet: Your withdrawal payout of KES ${netPayout.toLocaleString()} was processed. M-Pesa receipt: ${String(mpesaReceipt).trim().toUpperCase()}. Processing fee: KES ${fee.toLocaleString()}.`).catch(() => {});
-    notify(customer.phone, 'Withdrawal processed', `KES ${netPayout.toLocaleString()} net payout processed to your M-Pesa. Processing fee: KES ${fee.toLocaleString()}.`, tx.user_id).catch(() => {});
+    await sendSMS(customer.phone, `KES Wallet: Your full withdrawal payout of KES ${netPayout.toLocaleString()} was processed. M-Pesa receipt: ${String(mpesaReceipt).trim().toUpperCase()}. No 5% fee was deducted from this payout.`).catch(() => {});
+    notify(customer.phone, 'Withdrawal processed', `Your full withdrawal payout of KES ${netPayout.toLocaleString()} was processed to your M-Pesa. No 5% fee was deducted.`, tx.user_id).catch(() => {});
     res.json({ ok: true, status: 'Success', receipt: String(mpesaReceipt).trim().toUpperCase(), net_payout: netPayout, fee });
   } catch (e) {
     console.error('Withdrawal approval error:', e);
