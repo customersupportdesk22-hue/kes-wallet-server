@@ -1607,29 +1607,32 @@ app.post('/api/wallet/withdraw', auth, async (req, res) => {
     const user = await getUserById(req.userId);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
-    if (!user.wallet_activated) {
-      let fee = 500;
-      try { const d = await settings.findOne({ key: 'deposit' }); if (d && Number(d.activationFee) > 0) fee = Number(d.activationFee); } catch (_) {}
-      return res.status(403).json({ error: 'Please activate your wallet by paying the KES ' + fee.toLocaleString('en-KE') + ' KCB fee.' });
+    // Bank account must be confirmed before withdrawal.
+    if (user.bank_opened !== true) {
+      return res.status(403).json({
+        error: 'Please select your bank first. Our team will help you open the account.',
+        code: 'BANK_NOT_OPENED',
+        bank_selected: user.bank_selected || null
+      });
+    }
+
+    const activeLoan = await loans.findOne({ user_id: req.userId, status: 'active' }, { sort: { created_at: -1 } });
+    if (activeLoan && Math.abs(amt - activeLoan.amount) > 0.01) {
+      return res.status(400).json({
+        error: 'You must withdraw the full loan amount.',
+        loan_amount: activeLoan.amount,
+        must_withdraw_full: true
+      });
     }
 
     if (user.balance < amt) return res.status(400).json({ error: 'Insufficient balance' });
-
     const existingPending = await txs.findOne({ user_id: req.userId, type: 'withdrawal', status: 'pending' });
-    if (existingPending) return res.json({ balance: user.balance, reference: existingPending.reference, fee: existingPending.fee, amount: existingPending.amount, feePayable: existingPending.fee, message: `You already have a pending withdrawal.` });
+    if (existingPending) return res.json({ balance: user.balance, reference: existingPending.reference, fee: 0, amount: existingPending.amount, netPayout: existingPending.amount, feePayable: 0, message: 'You already have a pending withdrawal.' });
 
-    const activeLoan = await loans.findOne({ user_id: req.userId, status: 'active' }, { sort: { created_at: -1 } });
-    if (activeLoan && Math.abs(amt - activeLoan.amount) > 0.01) return res.status(400).json({ error: `You must withdraw the full loan amount.`, loan_amount: activeLoan.amount, must_withdraw_full: true });
-
-    const fee = calculateFee(amt);
-    await users.updateOne({ _id: new ObjectId(req.userId) }, { $inc: { balance: -amt } });
     const ref = makeRef();
-    await txs.insertOne({ user_id: req.userId, type: 'withdrawal', amount: amt, fee: fee, description: 'Withdrawal to M-Pesa — Pending Verification', reference: ref, status: 'pending', mpesa_receipt: null, created_at: new Date() });
-
-    notify(user.phone, '⏳ Withdrawal Pending', `Your withdrawal request for KES ${amt.toLocaleString()} is pending. Verification fee: KES ${fee.toLocaleString()}.`, req.userId);
-
-    const updated = await getUserById(req.userId);
-    res.json({ balance: updated.balance, reference: ref, fee: fee, amount: amt, feePayable: fee, message: `Withdrawal pending.` });
+    await txs.insertOne({ user_id: req.userId, type: 'withdrawal', amount: amt, fee: 0, net_payout: amt, description: 'Withdrawal request — Awaiting admin review', reference: ref, status: 'pending', funds_reserved: false, mpesa_receipt: null, created_at: new Date() });
+    notify(user.phone, '⏳ Withdrawal Pending', `Your withdrawal request for KES ${amt.toLocaleString()} is pending.`, req.userId);
+    res.json({ balance: user.balance, reference: ref, fee: 0, amount: amt, netPayout: amt, feePayable: 0, message: 'Withdrawal request received and awaiting review.' });
   } catch (e) { res.status(500).json({ error: 'Withdrawal failed' }); }
 });
 
