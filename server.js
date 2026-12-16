@@ -1907,8 +1907,8 @@ app.put('/api/admin/users/:userId/activate-wallet', auth, async (req, res) => {
 
 // ============ HASHPAY ============
 
-// Legacy advance-fee collection is disabled. Withdrawal processing fees, where lawful and disclosed,
-// are deducted from the approved payout rather than collected before a loan is released.
+// Advance-fee collection is disabled. Approved loan payouts remain the full approved amount;
+// any genuinely separate service must be optional, clearly disclosed, and unrelated to loan approval or release.
 app.post('/api/hashpay/pay-fee', auth, (req, res) => res.status(410).json({ error: 'Advance withdrawal-fee collection is disabled.' }));
 app.post('/api/hashpay/webhook', (req, res) => res.status(410).json({ error: 'Legacy advance-fee webhook is disabled.' }));
 
