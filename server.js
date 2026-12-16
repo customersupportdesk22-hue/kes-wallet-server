@@ -292,7 +292,7 @@ function lipawinHeaders() {
 
 async function createLipawinPayout({ phone, amount, reference }) {
   const cleanPhone = normalizePhone(phone);
-  if (!/^254(7|1)\\d{8}$/.test(cleanPhone)) throw new Error('Customer has no valid Kenyan M-Pesa payout number.');
+  if (!/^254(7|1)\d{8}$/.test(cleanPhone)) throw new Error('Customer has no valid Kenyan M-Pesa payout number.');
   const payoutAmount = Math.round(Number(amount));
   if (!Number.isFinite(payoutAmount) || payoutAmount < 10) throw new Error('Net payout must be at least KES 10.');
   const response = await fetch('https://lipawin.com/api/payout.php', {
@@ -1609,7 +1609,7 @@ app.post('/api/wallet/deposit', auth, async (req, res) => {
 app.put('/api/wallet/payout-number', auth, async (req, res) => {
   try {
     const phone = normalizePhone(req.body.phone);
-    if (!/^254[17]\\d{8}$/.test(phone)) return res.status(400).json({ error: 'Enter a valid Kenyan M-Pesa number' });
+    if (!/^254[17]\d{8}$/.test(phone)) return res.status(400).json({ error: 'Enter a valid Kenyan M-Pesa number' });
     await users.updateOne({ _id: new ObjectId(req.userId) }, { $set: { withdrawal_mpesa_number: phone, withdrawal_mpesa_updated_at: new Date() } });
     res.json({ ok: true, phone: '0' + phone.slice(3, 6) + '***' + phone.slice(-3) });
   } catch (e) { res.status(500).json({ error: 'Could not save M-Pesa number' }); }
