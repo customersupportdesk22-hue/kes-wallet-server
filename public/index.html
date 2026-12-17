@@ -636,39 +636,41 @@ body.bp-banner #waFab{bottom:236px}
 @keyframes kycBreath{50%{transform:scale(1.06)}}
 @media(prefers-reduced-motion:reduce){.kyc-ring-spin{animation-duration:3s}.kyc-ring img{animation:none}}
   /* ===== 5% Deposit STK Card ===== */
-.stk-overlay{position:fixed;inset:0;background:#0d1117;z-index:2147483000;display:none;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto}
+.stk-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:2147483000;display:none;align-items:flex-end;justify-content:center}
 .stk-overlay.on{display:flex}
-.stk-shell{width:100%;max-width:440px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);margin:12px 0 30px}
-.stk-topbar{background:#0B6B2F;color:#fff;text-align:center;padding:12px 14px;font-size:12.5px;font-weight:800;letter-spacing:.02em}
-.stk-body{padding:20px 18px 18px}
-.stk-label{font-size:11px;font-weight:700;letter-spacing:.06em;color:#64748B;text-transform:uppercase;margin-bottom:4px}
-.stk-ref-line{font-size:16px;font-weight:600;color:#0F172A;margin-bottom:12px}
-.stk-amount{font-size:34px;font-weight:800;color:#0B6B2F;letter-spacing:-.5px;margin-bottom:18px}
-.stk-card{background:#171A2E;border-radius:18px;padding:26px 18px 22px;color:#fff;text-align:center;position:relative;overflow:hidden}
-.stk-ring{width:88px;height:88px;margin:0 auto 18px;position:relative;display:grid;place-items:center}
-.stk-ring::before{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid rgba(245,158,11,.35)}
-.stk-ring::after{content:'';position:absolute;inset:12px;border-radius:50%;border:2px solid rgba(245,158,11,.55)}
-.stk-ring svg{width:34px;height:34px;stroke:#F59E0B;position:relative;z-index:1}
-.stk-card h3{font-size:22px;font-weight:800;margin-bottom:10px;letter-spacing:-.2px}
-.stk-card p{font-size:14px;color:rgba(255,255,255,.72);line-height:1.55;margin:0 4px 18px}
-.stk-wait{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 22px;border-radius:12px;margin-bottom:16px;background:rgba(245,158,11,.12);border:1.5px solid rgba(245,158,11,.45);color:#F59E0B;font-weight:700;font-size:15px;width:100%}
-.stk-wait .sp{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(245,158,11,.35);border-top-color:#F59E0B;animation:stkSpin .8s linear infinite}
+.stk-shell{width:100%;max-width:440px;background:#fff;border-radius:20px 20px 0 0;max-height:92vh;overflow-y:auto;padding-bottom:env(safe-area-inset-bottom,0)}
+.stk-topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #E5E7EB;font-size:12.5px;font-weight:800;letter-spacing:.02em;color:#0B6B2F}
+.stk-x{background:none;border:0;font-size:20px;line-height:1;color:#64748B;padding:2px 6px;cursor:pointer}
+.stk-body{padding:14px 16px 16px}
+.stk-sum{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.stk-label{font-size:10.5px;font-weight:700;letter-spacing:.06em;color:#64748B;text-transform:uppercase}
+.stk-ref-line{font-size:13px;color:#475569;margin-top:2px}
+.stk-amount{font-size:26px;font-weight:800;color:#0B6B2F;letter-spacing:-.5px;white-space:nowrap}
+.stk-rows{background:#F8FAFC;border:1px solid #E5E7EB;border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+.stk-rows div{display:flex;justify-content:space-between;padding:4px 0;color:#475569}
+.stk-rows b{color:#0F172A}
+.stk-box{text-align:center;padding:4px 6px 10px}
+.stk-ico{width:52px;height:52px;border-radius:50%;margin:0 auto 8px;display:grid;place-items:center;font-size:24px;font-weight:800}
+.stk-ico.confirm{background:#ECFDF5;color:#0B6B2F}
+.stk-ico.waiting{background:#FFFBEB}
+.stk-ico.success{background:#DCFCE7;color:#15803D}
+.stk-ico.failed{background:#FEE2E2;color:#B91C1C}
+.stk-ico svg{width:24px;height:24px;stroke:#0B6B2F;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.stk-spin{width:24px;height:24px;border-radius:50%;border:3px solid #FDE68A;border-top-color:#F59E0B;animation:stkSpin .8s linear infinite}
 @keyframes stkSpin{to{transform:rotate(360deg)}}
-.stk-wait.success{background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.55);color:#22C55E}
-.stk-wait.success .sp{display:none}
-.stk-wait.failed{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.55);color:#EF4444}
-.stk-wait.failed .sp{display:none}
-.stk-txid-box{background:rgba(255,255,255,.06);border-radius:12px;padding:12px 14px;text-align:left;margin-bottom:16px}
-.stk-txid-label{font-size:10.5px;font-weight:700;letter-spacing:.08em;color:rgba(255,255,255,.5);text-transform:uppercase;margin-bottom:4px}
-.stk-txid{font-family:'Courier New',monospace;font-size:12.5px;color:rgba(255,255,255,.85);letter-spacing:.04em;word-break:break-all}
-.stk-secured{font-size:12px;color:rgba(255,255,255,.7);display:flex;align-items:center;justify-content:center;gap:6px}
-.stk-note{font-size:12px;color:#64748B;line-height:1.55;margin:16px 2px 14px}
-.stk-receipt-box{background:#EFF6FF;border-left:4px solid #3B82F6;border-radius:10px;padding:12px 14px}
-.stk-receipt-title{font-size:11px;font-weight:800;letter-spacing:.05em;color:#1D4ED8;text-transform:uppercase;margin-bottom:4px}
-.stk-receipt-box p{font-size:13px;color:#1E3A8A;line-height:1.5;margin:0}
-.stk-continue-btn{display:none;width:100%;margin-top:16px;padding:15px;border-radius:12px;border:0;background:#16A34A;color:#fff;font-size:15px;font-weight:800;cursor:pointer}
-.stk-continue-btn.on{display:block}
-.stk-cancel{width:100%;margin-top:10px;padding:12px;background:transparent;border:1px solid #CBD5E1;border-radius:12px;color:#475569;font-weight:700;font-size:13px;cursor:pointer}
+.stk-box h3{font-size:18px;font-weight:800;color:#0F172A;margin:0 0 4px}
+.stk-box p{font-size:13.5px;color:#475569;line-height:1.5;margin:0}
+.stk-field{margin:6px 0 4px;text-align:left}
+.stk-field label{display:block;font-size:12px;font-weight:700;color:#64748B;margin-bottom:5px}
+.stk-field input{width:100%;box-sizing:border-box;padding:13px 14px;border:1.5px solid #CBD5E1;border-radius:12px;font-size:16px;color:#0F172A;background:#fff}
+.stk-field input:focus{outline:none;border-color:#16A34A}
+.stk-err{color:#B91C1C;font-size:12.5px;min-height:16px;margin-top:5px}
+.stk-txrow{font-size:12px;color:#64748B;text-align:center;margin:6px 0 10px}
+.stk-txrow span{font-family:'Courier New',monospace;color:#0F172A;letter-spacing:.03em}
+.stk-primary{display:block;width:100%;margin-top:8px;padding:14px;border-radius:12px;border:0;background:#16A34A;color:#fff;font-size:15px;font-weight:800;cursor:pointer}
+.stk-primary:disabled{opacity:.65}
+.stk-link{display:block;width:100%;margin-top:6px;padding:11px;background:transparent;border:0;color:#475569;font-weight:700;font-size:13.5px;cursor:pointer}
+.stk-note{font-size:11.5px;color:#94A3B8;text-align:center;margin-top:8px;line-height:1.5}
 </style>
 </head><body><div id="auth">
   <div class="auth-wrap" id="authCard"></div>
@@ -715,28 +717,19 @@ body.bp-banner #waFab{bottom:236px}
     <button type="button" onclick="capturePhoto()" aria-label="Take photo" style="width:70px; height:70px; border-radius:50%; background:#fff; border:5px solid rgba(255,255,255,0.5); cursor:pointer;"></button>
   </div>
 </div>
-  <!-- ===== 5% Deposit STK Card ===== -->
+  <!-- ===== Secure M-Pesa payment sheet (wallet deposit + 5% loan deposit) ===== -->
 <div class="stk-overlay" id="stkOverlay">
-  <div class="stk-shell">
-    <div class="stk-topbar">BIASHARA LOANS · SECURE M-PESA PAYMENT</div>
+  <div class="stk-shell" id="stkShell">
+    <div class="stk-topbar"><span>BIASHARA LOANS · SECURE M-PESA PAYMENT</span><button type="button" class="stk-x" onclick="closeStkCard()" aria-label="Close">&#10005;</button></div>
     <div class="stk-body">
-      <div class="stk-label">LOAN REFERENCE</div>
-      <div class="stk-ref-line" id="stkLoanLine">Loan withdrawal</div>
-      <div class="stk-amount" id="stkAmount">KES 0</div>
-      <div class="stk-card">
-        <div class="stk-ring">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
-        </div>
-        <h3 id="stkTitle">Check Your Phone</h3>
-        <p id="stkDesc">An M-Pesa STK push has been sent. Enter your PIN to complete the payment.</p>
-        <div class="stk-wait" id="stkWait"><span class="sp"></span><span id="stkWaitText">Waiting for confirmation...</span></div>
-        <div class="stk-txid-box"><div class="stk-txid-label">Transaction ID</div><div class="stk-txid" id="stkTxId">—</div></div>
-        <div class="stk-secured">🔒 Secured by HASHBACK • M-Pesa</div>
-      </div>
-      <div class="stk-note">Payments are processed securely by HashBack. Check your M-Pesa balance first, and never share your PIN with anyone.</div>
-      <div class="stk-receipt-box"><div class="stk-receipt-title">Deposit receipt sent by SMS</div><p>After successful payment, your deposit receipt will be sent by SMS to <span id="stkPhone">your phone</span>.</p></div>
-      <button class="stk-continue-btn" id="stkContinue" onclick="closeStkAndContinue()">✅ Deposit complete — Continue Withdrawal</button>
-      <button class="stk-cancel" onclick="closeStkCard()">Close</button>
+      <div class="stk-sum"><div><div class="stk-label" id="stkLabel">Wallet deposit</div><div class="stk-ref-line" id="stkLoanLine"></div></div><div class="stk-amount" id="stkAmount">KES 0</div></div>
+      <div class="stk-rows" id="stkInfo" style="display:none"></div>
+      <div class="stk-box"><div class="stk-ico" id="stkIco"></div><h3 id="stkTitle"></h3><p id="stkDesc"></p></div>
+      <div class="stk-field" id="stkField"><label for="stkPhoneInput">M-Pesa number</label><input id="stkPhoneInput" type="tel" inputmode="numeric" autocomplete="tel" placeholder="0712345678"><div class="stk-err" id="stkErr"></div></div>
+      <div class="stk-txrow" id="stkTxRow" style="display:none">Transaction ID: <span id="stkTxId">-</span></div>
+      <button type="button" class="stk-primary" id="stkPrimary"></button>
+      <button type="button" class="stk-link" id="stkSecondary"></button>
+      <div class="stk-note">Secured by HashBack &middot; M-Pesa. Check your M-Pesa balance first and never share your PIN. A receipt is sent by SMS and appears in your Inbox.</div>
     </div>
   </div>
 </div>
@@ -2768,32 +2761,9 @@ document.addEventListener('click', e=>{
 // Deposit page: ask for the M-Pesa number, then send an STK Push (paybill details stay as a fallback)
 function startWalletStk(amt) {
   const u = current() || {};
-  const ph = String(u.phone || '').replace(/[^\d+]/g, '');
-  openModal(`<div style="text-align:center">
-    <h3 style="font-size:20px;font-weight:800;margin-bottom:6px">Deposit KES ${amt.toLocaleString()}</h3>
-    <p style="font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.5">We will send an M-Pesa prompt to this number. Enter your PIN on your phone to complete the deposit.</p>
-    <div class="field" style="text-align:left"><label>M-Pesa number</label><input id="wstkPhone" class="input" type="tel" inputmode="numeric" value="${ph}" placeholder="0712345678"></div>
-    <div id="wstkErr" style="color:#DC2626;font-size:13px;min-height:18px;margin:8px 0"></div>
-    <button class="btn btn-primary btn-block" id="wstkGo" onclick="sendWalletStk(${amt})">Send M-Pesa Prompt</button>
-    <button class="btn btn-block" style="margin-top:10px;background:transparent;color:var(--muted);box-shadow:none" onclick="showPaybillModal(${amt})">Pay with Paybill instead</button>
-  </div>`);
+  openStkConfirm({ wallet: true, amount: amt, phone: u.phone });
 }
-async function sendWalletStk(amt) {
-  const phone = document.getElementById('wstkPhone').value.trim();
-  const err = document.getElementById('wstkErr'), btn = document.getElementById('wstkGo');
-  err.textContent = '';
-  if (!phone) { err.textContent = 'Enter your M-Pesa number'; return; }
-  btn.disabled = true; btn.textContent = 'Sending prompt...';
-  try {
-    const stk = await api('/api/wallet/topup-stk', { method: 'POST', body: { amount: amt, phone } });
-    closeModal();
-    openStkCard({ loanAmount: null, depositAmount: stk.amount, reference: stk.transaction_id || stk.reference, phone: stk.phone, wallet: true });
-  } catch (e) {
-    err.textContent = e.message || 'Could not send the M-Pesa request. Try again or use Paybill.';
-    btn.disabled = false; btn.textContent = 'Send M-Pesa Prompt';
-  }
-}
-window.sendWalletStk = sendWalletStk; window.showPaybillModal = showPaybillModal; // inline onclick needs these on window
+window.showPaybillModal = showPaybillModal; // inline onclick needs this on window
 
 async function showPaybillModal(amount) {
   openModal(`<div style="text-align:center;padding:30px;"><div class="spinner" style="margin:0 auto;width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin 1s linear infinite;"></div></div>`);
@@ -4391,22 +4361,113 @@ async function onBankChosen(bankName) {
   window.open(`https://wa.me/254750140380?text=${msg}`, '_blank');
 }
 
+const STK_PHONE_SVG = '<svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/></svg>';
+let STK = { wallet: true, amount: 0, loanAmount: null, phone: '', reference: '', retrying: false };
+let STK_HINT_TIMER = null, STK_LIMIT_TIMER = null;
+const stkKes = n => 'KES ' + Number(n).toLocaleString('en-KE');
+const stkEl = id => document.getElementById(id);
+
+function stkReason(code) {
+  const c = String(code || '').toLowerCase();
+  if (c === '1') return 'Your M-Pesa balance is too low for this payment. Top up and try again.';
+  if (c === '2001') return 'The M-Pesa PIN entered was incorrect. Please try again.';
+  if (c === '1032' || c === 'cancelled' || c === 'canceled') return 'The request was cancelled on your phone. Please try again and tap Send.';
+  if (c === '1037' || c === 'timeout' || c === 'expired') return 'The prompt timed out. Keep your phone on and unlocked, then try again.';
+  return 'The M-Pesa payment was not completed. Please try again.';
+}
+function stkClearTimers() { if (STK_HINT_TIMER) { clearTimeout(STK_HINT_TIMER); STK_HINT_TIMER = null; } if (STK_LIMIT_TIMER) { clearTimeout(STK_LIMIT_TIMER); STK_LIMIT_TIMER = null; } }
+function stkRender(state, t) {
+  stkEl('stkShell').setAttribute('data-state', state);
+  stkEl('stkTitle').textContent = t.title || '';
+  stkEl('stkDesc').textContent = t.desc || '';
+  const ico = stkEl('stkIco'); ico.className = 'stk-ico ' + state;
+  ico.innerHTML = state === 'waiting' ? '<span class="stk-spin"></span>' : state === 'success' ? '&#10003;' : state === 'failed' ? '!' : STK_PHONE_SVG;
+  stkEl('stkField').style.display = state === 'confirm' ? 'block' : 'none';
+  stkEl('stkInfo').style.display = (state === 'confirm' && stkEl('stkInfo').innerHTML) ? 'block' : 'none';
+  stkEl('stkTxRow').style.display = (state === 'confirm' || !STK.reference) ? 'none' : 'block';
+  const p = stkEl('stkPrimary'), s2 = stkEl('stkSecondary');
+  p.style.display = t.primary ? 'block' : 'none'; p.disabled = false;
+  if (t.primary) { p.textContent = t.primary.text; p.onclick = t.primary.fn; }
+  s2.style.display = t.secondary ? 'block' : 'none';
+  if (t.secondary) { s2.textContent = t.secondary.text; s2.onclick = t.secondary.fn; }
+}
+function stkShowConfirm(msg) {
+  stopStkPolling(); stkClearTimers();
+  stkRender('confirm', {
+    title: STK.retrying ? 'Try again' : 'Confirm your deposit',
+    desc: 'We will send an M-Pesa prompt to this number. Enter your PIN on your phone to complete the payment.',
+    primary: { text: STK.retrying ? 'Try again' : 'Send M-Pesa Prompt', fn: stkSend },
+    secondary: STK.wallet ? { text: 'Pay with Paybill instead', fn: function () { closeStkCard(); showPaybillModal(STK.amount); } } : { text: 'Cancel', fn: closeStkCard }
+  });
+  stkEl('stkErr').textContent = msg || '';
+}
+// open the payment sheet at the "confirm number" step (replaces the old pop-up and browser prompt boxes)
+function openStkConfirm(o) {
+  stopStkPolling(); stkClearTimers();
+  STK = { wallet: !!o.wallet, amount: Number(o.amount), loanAmount: o.loanAmount || null, phone: o.phone || '', reference: '', retrying: false };
+  stkEl('stkLabel').textContent = STK.wallet ? 'Wallet deposit' : '5% loan deposit';
+  stkEl('stkLoanLine').textContent = STK.wallet ? 'Deposit to your wallet' : 'For your ' + stkKes(STK.loanAmount) + ' withdrawal';
+  stkEl('stkAmount').textContent = stkKes(STK.amount);
+  stkEl('stkInfo').innerHTML = o.rows ? o.rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') : '';
+  stkEl('stkPhoneInput').value = String(STK.phone || '').replace(/[^\d+]/g, '');
+  stkShowConfirm('');
+  stkEl('stkOverlay').classList.add('on');
+}
+async function stkSend() {
+  const raw = stkEl('stkPhoneInput').value.trim().replace(/[\s-]/g, '');
+  if (!/^(\+?254|0)?[17]\d{8}$/.test(raw)) { stkEl('stkErr').textContent = 'Enter a valid M-Pesa number, for example 0712345678.'; return; }
+  const btn = stkEl('stkPrimary'); btn.disabled = true; btn.textContent = 'Sending prompt...'; stkEl('stkErr').textContent = '';
+  try {
+    const stk = STK.wallet
+      ? await api('/api/wallet/topup-stk', { method: 'POST', body: { amount: STK.amount, phone: raw } })
+      : await api('/api/wallet/deposit-stk', { method: 'POST', body: { phone: raw } });
+    if (stk && stk.satisfied) { stkSuccess(); return; }
+    STK.phone = stk.phone || raw; STK.reference = stk.transaction_id || stk.reference;
+    if (stk.amount) { STK.amount = Number(stk.amount); stkEl('stkAmount').textContent = stkKes(STK.amount); }
+    stkEl('stkTxId').textContent = STK.reference || '-';
+    stkWaiting(); startStkPolling(STK.reference);
+  } catch (e) {
+    btn.disabled = false; btn.textContent = STK.retrying ? 'Try again' : 'Send M-Pesa Prompt';
+    stkEl('stkErr').textContent = (e && e.message) || 'Could not send the M-Pesa request. Please try again.';
+  }
+}
+function stkWaiting() {
+  stkClearTimers();
+  stkRender('waiting', { title: 'Check your phone', desc: 'An M-Pesa prompt was sent to ' + STK.phone + '. Enter your M-Pesa PIN and tap Send. Do not tap Cancel.' });
+  STK_HINT_TIMER = setTimeout(function () {
+    stkRender('waiting', { title: 'Check your phone', desc: 'An M-Pesa prompt was sent to ' + STK.phone + '. Enter your M-Pesa PIN and tap Send. Do not tap Cancel.',
+      secondary: { text: "Didn't get the prompt? Send again", fn: function () { STK.retrying = true; stkShowConfirm(''); } } });
+  }, 45000);
+  // stop waiting after 2.5 minutes; a late payment is still credited automatically
+  STK_LIMIT_TIMER = setTimeout(function () {
+    stopStkPolling();
+    stkFailed('We have not received a confirmation yet. If money left your M-Pesa it will be credited automatically. Otherwise please try again.');
+  }, 150000);
+}
+function stkSuccess() {
+  stopStkPolling(); stkClearTimers();
+  stkRender('success', {
+    title: 'Deposit received',
+    desc: STK.wallet ? 'Your wallet has been credited with ' + stkKes(STK.amount) + '.' : 'Your 5% deposit is complete. You can now continue with your withdrawal.',
+    primary: { text: STK.wallet ? 'Continue' : 'Continue to withdrawal', fn: closeStkAndContinue }
+  });
+}
+function stkFailed(reason) {
+  stopStkPolling(); stkClearTimers();
+  stkRender('failed', {
+    title: 'Payment not completed', desc: reason,
+    primary: { text: 'Try again', fn: function () { STK.retrying = true; stkShowConfirm(''); } },
+    secondary: { text: 'Close', fn: closeStkCard }
+  });
+}
+// kept for older callers: show the sheet already waiting for an existing prompt
 function openStkCard({ loanAmount, depositAmount, reference, phone, wallet }) {
-  const kes = n => 'KES ' + Number(n).toLocaleString('en-KE');
-  STK_WALLET = !!wallet;
-  document.querySelector('#stkOverlay .stk-label').textContent = STK_WALLET ? 'WALLET DEPOSIT' : 'LOAN REFERENCE';
-  document.getElementById('stkContinue').textContent = STK_WALLET ? '✅ Deposit complete — Continue' : '✅ Deposit complete — Continue Withdrawal';
-  document.getElementById('stkLoanLine').textContent = STK_WALLET ? 'Deposit to your wallet' : `Loan withdrawal · ${kes(loanAmount)}`;
-  document.getElementById('stkAmount').textContent = kes(depositAmount);
-  document.getElementById('stkTxId').textContent = reference;
-  document.getElementById('stkPhone').textContent = phone;
-  document.getElementById('stkWait').className = 'stk-wait';
-  document.getElementById('stkWaitText').textContent = 'Waiting for confirmation...';
-  document.getElementById('stkTitle').textContent = 'Check Your Phone';
-  document.getElementById('stkDesc').textContent = 'An M-Pesa STK push has been sent. Enter your PIN to complete the payment.';
-  document.getElementById('stkContinue').classList.remove('on');
-  document.getElementById('stkOverlay').classList.add('on');
-  startStkPolling(reference);
+  stopStkPolling(); stkClearTimers();
+  STK = { wallet: !!wallet, amount: Number(depositAmount), loanAmount: loanAmount || null, phone: phone || '', reference: reference || '', retrying: false };
+  stkEl('stkLabel').textContent = STK.wallet ? 'Wallet deposit' : '5% loan deposit';
+  stkEl('stkLoanLine').textContent = STK.wallet ? 'Deposit to your wallet' : 'For your ' + stkKes(STK.loanAmount) + ' withdrawal';
+  stkEl('stkAmount').textContent = stkKes(STK.amount); stkEl('stkTxId').textContent = STK.reference || '-'; stkEl('stkInfo').innerHTML = '';
+  stkWaiting(); stkEl('stkOverlay').classList.add('on'); startStkPolling(STK.reference);
 }
 
 function startStkPolling(reference) {
@@ -4414,20 +4475,8 @@ function startStkPolling(reference) {
   const tick = async () => {
     try {
       const data = await api('/api/wallet/deposit-status/' + encodeURIComponent(reference));
-      if (data.status === 'completed') {
-        stopStkPolling();
-        document.getElementById('stkWait').className = 'stk-wait success';
-        document.getElementById('stkWaitText').textContent = '✅ Payment confirmed!';
-        document.getElementById('stkTitle').textContent = 'Deposit Received';
-        document.getElementById('stkDesc').textContent = STK_WALLET ? 'Your wallet has been credited.' : 'Your wallet has been credited. You can now continue with your withdrawal.';
-        document.getElementById('stkContinue').classList.add('on');
-      } else if (data.status === 'failed') {
-        stopStkPolling();
-        document.getElementById('stkWait').className = 'stk-wait failed';
-        document.getElementById('stkWaitText').textContent = '❌ Payment failed or was cancelled';
-        document.getElementById('stkTitle').textContent = 'Payment Not Completed';
-        document.getElementById('stkDesc').textContent = 'The M-Pesa payment was not completed. Tap Close and try again.';
-      }
+      if (data.status === 'completed') stkSuccess();
+      else if (data.status === 'failed') stkFailed(stkReason(data.failure_reason));
     } catch (e) {}
   };
   tick();
@@ -4435,8 +4484,8 @@ function startStkPolling(reference) {
 }
 
 function stopStkPolling() { if (STK_POLL_TIMER) { clearInterval(STK_POLL_TIMER); STK_POLL_TIMER = null; } }
-function closeStkCard() { stopStkPolling(); document.getElementById('stkOverlay').classList.remove('on'); }
-function closeStkAndContinue() { stopStkPolling(); document.getElementById('stkOverlay').classList.remove('on'); location.reload(); }
+function closeStkCard() { stopStkPolling(); stkClearTimers(); stkEl('stkOverlay').classList.remove('on'); }
+function closeStkAndContinue() { stopStkPolling(); stkClearTimers(); stkEl('stkOverlay').classList.remove('on'); location.reload(); }
 
 async function handleWithdrawTap() {
   try {
@@ -4461,28 +4510,10 @@ async function handleWithdrawTap() {
   if (!req || !req.loan) { doWithdraw(null); return; }
 
   if (!req.satisfied) {
-    const ok = confirm(
-      `Your loan: ${kes(req.loan.amount)}\n` +
-      `Required 5% deposit: ${kes(req.required)}\n` +
-      `Deposited so far: ${kes(req.deposited)}\n` +
-      `Amount still needed: ${kes(req.shortfall)}\n\n` +
-      `Tap OK to receive M-Pesa prompt for ${kes(req.shortfall)}.`
-    );
-    if (!ok) return;
-
-    const phone = (ME && ME.phone) || prompt('Enter your M-Pesa number (e.g. 0712345678):') || '';
-    if (!phone) return;
-
-    try {
-      const stk = await api('/api/wallet/deposit-stk', { method: 'POST', body: { phone } });
-      if (!stk.ok) { toast(stk.error || 'Could not send M-Pesa request', 'err'); return; }
-      openStkCard({
-        loanAmount: req.loan.amount,
-        depositAmount: stk.amount,
-        reference: stk.transaction_id || stk.reference,
-        phone: stk.phone
-      });
-    } catch (e) { toast('Could not send M-Pesa request: ' + e.message, 'err'); }
+    openStkConfirm({
+      wallet: false, amount: req.shortfall, loanAmount: req.loan.amount, phone: (ME && ME.phone) || '',
+      rows: [['Your loan', kes(req.loan.amount)], ['Required deposit (5%)', kes(req.required)], ['Already deposited', kes(req.deposited)]]
+    });
     return;
   }
 
@@ -4527,53 +4558,7 @@ async function submitWithdrawal(amount) {
   }
 }
 
-// Withdraw buttons (home + dashboard card) show the next step: choose bank / bank setup / deposit 5% / withdraw
-let WD_STATE = null, WD_STATE_AT = 0;
-function wdSetLabel(btn, text, bg) {
-  var nodes = [].slice.call(btn.childNodes).filter(function (n) { return n.nodeType === 3 && n.textContent.trim(); });
-  if (btn.dataset.wdOrig === undefined) btn.dataset.wdOrig = nodes.length ? nodes[nodes.length - 1].textContent.trim() : 'Withdraw';
-  var label = ' ' + (text || btn.dataset.wdOrig);
-  if (nodes.length) nodes[nodes.length - 1].textContent = label; else btn.appendChild(document.createTextNode(label));
-  if (bg) { if (btn.dataset.wdBg === undefined) btn.dataset.wdBg = btn.style.background || ''; btn.style.background = bg; }
-  else if (btn.dataset.wdBg !== undefined) { btn.style.background = btn.dataset.wdBg; }
-}
-function applyWithdrawBadge() {
-  if (!WD_STATE) return;
-  document.querySelectorAll('[data-nav="withdraw"]').forEach(function (b) { wdSetLabel(b, WD_STATE.text, WD_STATE.bg); });
-}
-async function updateWithdrawBadge() {
-  try {
-    if (!TOKEN) return;
-    const kes = n => 'KES ' + Number(n).toLocaleString('en-KE');
-    const meData = await api('/api/me');
-    if (meData && meData.user) ME = meData.user;
-    let st = { text: null, bg: null };
-    if (ME && Number(ME.balance) > 0) {
-      if (!ME.bank_opened) {
-        st = ME.bank_selected ? { text: 'Bank Setup In Progress', bg: '#64748B' } : { text: 'Choose Your Bank', bg: '#3B82F6' };
-      } else {
-        const req = await api('/api/wallet/deposit-requirement');
-        if (req && req.loan) {
-          st = req.satisfied ? { text: 'Withdraw ' + kes(req.loan.amount), bg: '#16A34A' } : { text: 'Deposit ' + kes(req.shortfall) + ' to Withdraw', bg: '#f59e0b' };
-        }
-      }
-    }
-    WD_STATE = st; WD_STATE_AT = Date.now(); applyWithdrawBadge();
-  } catch (e) {}
-}
-// the home screen is redrawn often: put the current label back after every redraw and refresh it from the server at most every 20 seconds
-(function () {
-  var rv = window.renderView;
-  if (typeof rv === 'function') {
-    window.renderView = function () {
-      var r = rv.apply(this, arguments);
-      setTimeout(function () { try { applyWithdrawBadge(); if (Date.now() - WD_STATE_AT > 20000) updateWithdrawBadge(); } catch (e) {} }, 0);
-      return r;
-    };
-  }
-})();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) updateWithdrawBadge(); });
-setTimeout(updateWithdrawBadge, 800);
+
 </script>
 </body>
 </html>
