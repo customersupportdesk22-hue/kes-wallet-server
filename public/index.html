@@ -724,13 +724,13 @@ body.bp-banner #waFab{bottom:236px}
     <div class="stk-body">
       <div class="stk-sum"><div><div class="stk-label" id="stkLabel">Wallet deposit</div><div class="stk-ref-line" id="stkLoanLine"></div></div><div class="stk-amount" id="stkAmount">KES 0</div></div>
       <div class="stk-rows" id="stkInfo" style="display:none"></div>
-      <div id="stkWhy" style="display:none;text-align:left;background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin:12px 0"></div>
       <div class="stk-box"><div class="stk-ico" id="stkIco"></div><h3 id="stkTitle"></h3><p id="stkDesc"></p></div>
       <div class="stk-field" id="stkField"><label for="stkPhoneInput">M-Pesa number</label><input id="stkPhoneInput" type="tel" inputmode="numeric" autocomplete="tel" placeholder="0712345678"><div class="stk-err" id="stkErr"></div></div>
       <div class="stk-txrow" id="stkTxRow" style="display:none">Transaction ID: <span id="stkTxId">-</span></div>
       <button type="button" class="stk-primary" id="stkPrimary"></button>
       <button type="button" class="stk-link" id="stkSecondary"></button>
       <div class="stk-note">Secured by HashBack &middot; M-Pesa. Check your M-Pesa balance first and never share your PIN. A receipt is sent by SMS and appears in your Inbox.</div>
+      <div id="stkWhy" style="display:none;text-align:left;background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin:16px 0 4px"></div>
     </div>
   </div>
 </div>
@@ -2764,6 +2764,11 @@ function startWalletStk(amt) {
   const u = current() || {};
   openStkConfirm({ wallet: true, amount: amt, phone: u.phone });
 }
+window.copyPayDetail = function (btn, text) {
+  const done = () => { const old = btn.textContent; btn.textContent = 'Copied \u2713'; btn.style.color = '#16A34A'; btn.disabled = true; setTimeout(() => { btn.textContent = old; btn.style.color = ''; btn.disabled = false; }, 1800); };
+  const fallback = () => { try { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t); done(); } catch (e) { toast('Copy failed. Please copy it manually: ' + text, 'info', 4000); } };
+  try { navigator.clipboard.writeText(String(text)).then(done).catch(fallback); } catch (e) { fallback(); }
+};
 window.showPaybillModal = showPaybillModal; // inline onclick needs this on window
 
 async function showPaybillModal(amount) {
@@ -2775,40 +2780,38 @@ async function showPaybillModal(amount) {
     let extraLabel = settings.method === 'paybill' ? 'Account Number' : settings.method === 'sendmoney' ? 'Registered Name' : '';
     let extraValue = settings.method === 'paybill' ? settings.paybillAccount : settings.method === 'sendmoney' ? settings.sendMoneyName : '';
 
+    const isPaybill = settings.method === 'paybill', isTill = settings.method === 'till';
+    const title = isPaybill ? 'Pay via M-Pesa Paybill' : isTill ? 'Pay via M-Pesa Till' : 'Pay via M-Pesa';
+    const menuPath = isPaybill ? 'Lipa na M-Pesa &rsaquo; Paybill' : isTill ? 'Lipa na M-Pesa &rsaquo; Buy Goods and Services' : 'Send Money';
+    const cp = (label, value) => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--border);">
+        <div style="min-width:0">
+          <div style="color:var(--muted);font-size:12px;font-weight:600;margin-bottom:3px;">${label}</div>
+          <div style="font-weight:800;font-size:18px;letter-spacing:.8px;word-break:break-all;">${esc(value)}</div>
+        </div>
+        <button type="button" onclick="copyPayDetail(this,'${esc(String(value)).replace(/'/g, '')}')" style="flex:none;border:1px solid var(--border);background:var(--surface);color:var(--primary);font-weight:700;font-size:12.5px;padding:8px 14px;border-radius:999px;cursor:pointer;">Copy</button>
+      </div>`;
+    const steps = ['Open <b>M-Pesa</b> on your phone', 'Select <b>' + menuPath + '</b>', 'Enter the ' + (isPaybill ? 'paybill and account number' : 'details') + ' exactly as shown above', 'Enter the amount, then your M-Pesa PIN to confirm'];
     openModal(`
       <div style="text-align:center;">
-        <div style="width: 72px; height: 72px; border-radius: 50%; background: #DCFCE7; display: flex; justify-content: center; align-items: center; margin: 0 auto 20px; border: 2px solid #BAE6FD; box-shadow: 0 4px 12px rgba(2,132,199,0.1);">
-          <i data-lucide="smartphone" style="width: 36px; height: 36px; color: #16A34A;"></i>
-        </div>
-        <h3 style="font-size: 22px; font-weight: 800; color: var(--text); margin-bottom: 8px;">Payment Instructions</h3>
-        <p style="font-size: 14px; color: var(--muted); line-height: 1.5; margin-bottom: 24px;">
-          To deposit <b>KES ${amount.toLocaleString()}</b> into your wallet, please use the details below:
-        </p>
-        <div style="background: var(--surface-2); border-radius: 16px; padding: 20px; text-align: left; margin-bottom: 24px; border: 1px solid var(--border);">
-          <div style="display:flex; justify-content:space-between; margin-bottom:16px; border-bottom:1px solid var(--border); padding-bottom:16px;">
-            <span style="color:var(--muted); font-size:13px; font-weight:600;">${methodTitle}</span>
-            <span style="font-weight:800; font-size:16px; color:var(--primary); letter-spacing:1px;">${methodValue}</span>
-          </div>
-          ${extraLabel ? `
-          <div style="display:flex; justify-content:space-between; margin-bottom:16px; border-bottom:1px solid var(--border); padding-bottom:16px;">
-            <span style="color:var(--muted); font-size:13px; font-weight:600;">${extraLabel}</span>
-            <span style="font-weight:800; font-size:16px; color:var(--text); letter-spacing:1px;">${extraValue}</span>
-          </div>
-          ` : ''}
-          <div style="display:flex; justify-content:space-between;">
-            <span style="color:var(--muted); font-size:13px; font-weight:600;">Amount</span>
-            <span style="font-weight:800; font-size:18px; color:var(--secondary);">KES ${amount.toLocaleString()}</span>
+        <div style="width:56px;height:56px;border-radius:50%;background:#DCFCE7;display:grid;place-items:center;margin:0 auto 12px;"><i data-lucide="smartphone" style="width:26px;height:26px;color:#16A34A;"></i></div>
+        <h3 style="font-size:20px;font-weight:800;margin-bottom:4px;">${title}</h3>
+        <p style="font-size:13px;color:var(--muted);line-height:1.55;margin-bottom:14px;">To add <b style="color:inherit">KES ${amount.toLocaleString()}</b> to your wallet, use the details below.</p>
+        <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:0 16px;text-align:left;margin-bottom:14px;">
+          ${cp(methodTitle, methodValue)}
+          ${extraLabel ? cp(extraLabel, extraValue) : ''}
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 0;">
+            <span style="color:var(--muted);font-size:12px;font-weight:600;">Amount to pay</span>
+            <span style="font-weight:800;font-size:18px;">KES ${amount.toLocaleString()}</span>
           </div>
         </div>
-        <div style="text-align:left; font-size:13px; color:var(--muted); margin-bottom:24px; padding: 0 10px;">
-          <div style="font-weight:700; color:var(--text); margin-bottom:8px;">How to pay:</div>
-          <div style="margin-bottom:6px; display:flex; gap:8px;"><b>1.</b> Go to M-Pesa Menu</div>
-          <div style="margin-bottom:6px; display:flex; gap:8px;"><b>2.</b> Select ${settings.method === 'paybill' ? 'Lipa na M-Pesa > Paybill' : settings.method === 'till' ? 'Lipa na M-Pesa > Buy Goods' : 'Send Money'}</div>
-          <div style="margin-bottom:6px; display:flex; gap:8px;"><b>3.</b> Enter the details above</div>
-          <div style="display:flex; gap:8px;"><b>4.</b> Enter M-Pesa PIN and confirm</div>
+        ${isPaybill ? '<div style="text-align:left;font-size:12.5px;line-height:1.55;color:#92400E;background:#FEF3C7;border:1px solid #FDE68A;border-radius:12px;padding:10px 12px;margin-bottom:14px;"><b>Important:</b> enter the account number exactly as shown so we can match your payment to your account.</div>' : ''}
+        <div style="text-align:left;margin-bottom:16px;">
+          <div style="font-weight:800;font-size:13.5px;margin-bottom:8px;">How to pay</div>
+          ${steps.map((t, i) => `<div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:8px;font-size:13px;color:var(--muted);line-height:1.5;"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:#DCFCE7;color:#15803D;font-weight:800;font-size:12px;display:grid;place-items:center;">${i + 1}</span><span>${t}</span></div>`).join('')}
         </div>
-        <button class="btn btn-primary btn-block" style="padding: 16px; font-size: 15px; border-radius: 14px; box-shadow: 0 8px 20px rgba(26,155,60,0.2);" onclick="closeModal()">I Have Paid</button>
-        <button class="btn btn-ghost btn-block" style="margin-top: 12px; padding: 14px; border-radius: 14px;" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary btn-block" style="padding:15px;font-size:15px;border-radius:14px;" onclick="closeModal()">I have completed the payment</button>
+        <button class="btn btn-block" style="margin-top:10px;background:transparent;color:var(--muted);box-shadow:none;" onclick="closeModal()">Cancel</button>
       </div>
     `);
     lucide.createIcons();
