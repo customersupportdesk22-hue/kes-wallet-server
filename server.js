@@ -2367,13 +2367,32 @@ app.post('/api/admin/approve-loan', auth, async (req, res) => {
     if (!loan) return res.status(404).json({ error: 'Loan not found' });
     if (loan.status === 'active') return res.status(400).json({ error: 'Already approved' });
 
-    await loans.updateOne({ _id: new ObjectId(loanId) }, { $set: { status: 'active', approved_at: new Date() } });
+    // Approve and pay out in one step. The status filter makes sure a double tap (or two admins) can never credit the wallet twice.
+    const now = new Date();
+    const act = await loans.updateOne(
+      { _id: new ObjectId(loanId), status: { $ne: 'active' } },
+      { $set: { status: 'active', approved_at: now, disbursed_at: now, disbursed_amount: loan.amount, approved_by: String(admin._id) } }
+    );
+    if (act.modifiedCount !== 1) return res.status(400).json({ error: 'Already approved' });
 
     const user = await users.findOne({ _id: new ObjectId(loan.user_id) });
     if (user) {
-      await sendSMS(user.phone, `BIASHARA LOANS: Congratulations! Your loan of KES ${loan.amount.toLocaleString()} is approved. Check your account for details.`);
+      // 1) credit the customer's wallet with the loan amount applied for
+      await users.updateOne({ _id: user._id }, { $inc: { balance: loan.amount } });
+      const inTx = await txs.insertOne({
+        user_id: user._id.toString(), type: 'transfer_in', amount: loan.amount,
+        description: 'Loan disbursement from BIASHARA LOANS LIMITED', reference: makeRef(),
+        status: 'completed', counterparty: 'BIASHARA LOANS LIMITED', loan_id: String(loan._id), created_at: now
+      });
+      notify(user.phone, '💰 Money Received', `You received KES ${loan.amount.toLocaleString()} from BIASHARA LOANS LIMITED.`, user._id.toString(),
+        { type: 'money_received', transaction_id: inTx.insertedId.toString() });
 
-      notify(user.phone, '🎉 Loan Approved!', `Your loan of KES ${loan.amount.toLocaleString()} has been approved.`, loan.user_id);
+      // 2) the two SMS messages, in this order: money received, then the approval
+      const kes = n => 'KES ' + Number(n).toLocaleString('en-KE');
+      await sendSMS(user.phone, `BIASHARA LOANS: You received ${kes(loan.amount)} from BIASHARA LOANS LIMITED. Log in to view your balance.`).catch(() => {});
+      await sendSMS(user.phone, `BIASHARA LOANS: Congratulations! Your loan of KES ${loan.amount.toLocaleString()} is approved. Check your account for details.`).catch(() => {});
+
+      notify(user.phone, '🎉 Loan Approved!', `Your loan of KES ${loan.amount.toLocaleString()} has been approved and added to your wallet.`, loan.user_id);
 
       const emailHtml = `
         <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
@@ -2385,12 +2404,12 @@ app.post('/api/admin/approve-loan', auth, async (req, res) => {
             <tr><td style="padding: 8px 0; color: #666;">Repayment:</td><td style="font-weight: bold; text-align: right;">${loan.months} months × KES ${loan.monthly.toLocaleString()}</td></tr>
             <tr><td style="padding: 8px 0; color: #666;">Total Payable:</td><td style="font-weight: bold; text-align: right;">KES ${loan.total.toLocaleString()}</td></tr>
           </table>
-          <p>To receive your funds, please log in to the app and click on <b>Withdraw</b>.</p>
+          <p>The loan amount has been added to your wallet. To receive your funds, please log in to the app and click on <b>Withdraw</b>.</p>
         </div>
       `;
-      await sendEmail(user.email, 'Your Loan Has Been Approved! 🎉', emailHtml);
+      await sendEmail(user.email, 'Your Loan Has Been Approved! 🎉', emailHtml).catch(() => {});
     }
-    res.json({ ok: true });
+    res.json({ ok: true, credited: loan.amount });
   } catch (e) { res.status(500).json({ error: 'Loan approval failed' }); }
 });
 
