@@ -282,7 +282,7 @@ async function checkHashPayStatus(checkoutId) {
   return await res.json();
 }
 
-let db, users, txs, loans, notifications, kyc, settings, signupCodes, walletDeposits;
+let db, users, txs, loans, notifications, kyc, settings, signupCodes,walletDeposits;
 
 async function connectDB() {
   const client = new MongoClient(MONGODB_URI);
@@ -294,8 +294,8 @@ async function connectDB() {
   notifications = db.collection('notifications');
   kyc = db.collection('kyc');
   settings = db.collection('settings');
-  signupCodes = db.collection('signup_codes');
   walletDeposits = db.collection('wallet_deposits');
+  signupCodes = db.collection('signup_codes');
   await signupCodes.createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 });
   await signupCodes.createIndex({ phone: 1 }, { unique: true });
 
@@ -316,8 +316,8 @@ async function connectDB() {
   await kyc.createIndex({ user_id: 1 });
   await kyc.createIndex({ status: 1, created_at: -1 });
   await walletDeposits.createIndex({ user_id: 1, created_at: -1 });
-  await walletDeposits.createIndex({ reference: 1 }, { unique: true });
-  await walletDeposits.createIndex({ checkout_id: 1 }, { sparse: true });
+await walletDeposits.createIndex({ reference: 1 }, { unique: true });
+await walletDeposits.createIndex({ checkout_id: 1 }, { sparse: true });
   console.log('MongoDB connected');
 }
 
@@ -387,11 +387,9 @@ function calculateFee(amount) {
   return Math.round(amt * 0.05 * 100) / 100;
 }
 
-// ============ 5% DEPOSIT REQUIREMENT ============
-const REQUIRED_DEPOSIT_RATE = 0.05;
-
+// ---- 5% wallet deposit requirement ----
 function requiredDepositFor(amount) {
-  return Math.round(Number(amount) * REQUIRED_DEPOSIT_RATE * 100) / 100;
+  return Math.round(Number(amount) * 0.05 * 100) / 100;
 }
 
 async function depositedForLoan(userId, loanId) {
@@ -574,8 +572,6 @@ async function createCustomerAccount({ name, email, norm, county, hash, idNumber
       pwa_installed: false, is_email_verified: true, ...(extra || {}),
       created_at: new Date(),
       wallet_activated: false,
-      bank_selected: null,
-      bank_opened: false,
       features: { savings: false, insurance: false, bills: false, airtime: false, scan: false }
     });
 
@@ -1599,37 +1595,53 @@ app.post('/api/wallet/activation-sms', auth, async (req, res) => {
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ error: 'Failed to send SMS' }); }
 });
-// ============ NEW: BANK SELECTION BY CUSTOMER ============
+// ============ 5% DEPOSIT + BANK OPENED FLOW ============
+
+// Customer picks their bank (from the "Choose your bank" screen)
 app.post('/api/wallet/select-bank', auth, async (req, res) => {
   try {
     const bank = String(req.body.bank || '').trim().slice(0, 80);
     if (!bank) return res.status(400).json({ error: 'Bank name required' });
-    await users.updateOne({ _id: new ObjectId(req.userId) }, { $set: { bank_selected: bank, bank_selected_at: new Date() } });
+    await users.updateOne(
+      { _id: new ObjectId(req.userId) },
+      { $set: { bank_selected: bank, bank_selected_at: new Date() } }
+    );
     res.json({ ok: true, bank_selected: bank });
   } catch (e) { console.error('select-bank error:', e); res.status(500).json({ error: 'Could not save bank' }); }
 });
 
-// ============ NEW: HOW MUCH THE CUSTOMER MUST DEPOSIT ============
+// Customer asks: "How much must I deposit to withdraw?"
 app.get('/api/wallet/deposit-requirement', auth, async (req, res) => {
   try {
     const user = await getUserById(req.userId);
     if (!user) return res.status(404).json({ error: 'User not found' });
     const loan = await loans.findOne({ user_id: req.userId, status: 'active' }, { sort: { created_at: -1 } });
-    if (!loan) return res.json({ required: 0, deposited: 0, shortfall: 0, satisfied: true, loan: null, bank_selected: user.bank_selected || null, bank_opened: user.bank_opened === true });
+    if (!loan) {
+      return res.json({
+        required: 0, deposited: 0, shortfall: 0, satisfied: true, loan: null,
+        bank_selected: user.bank_selected || null,
+        bank_opened: user.bank_opened === true
+      });
+    }
     const required = requiredDepositFor(loan.amount);
     const deposited = await depositedForLoan(req.userId, loan._id.toString());
     const shortfall = Math.max(0, Math.round((required - deposited) * 100) / 100);
     res.json({
-      required, deposited, shortfall,
+      required,
+      deposited,
+      shortfall,
       satisfied: deposited >= required,
       bank_selected: user.bank_selected || null,
       bank_opened: user.bank_opened === true,
-      loan: { id: loan._id.toString(), amount: loan.amount }
+      loan: { id: loan._id.toString(), amount: loan.amount },
+      message: deposited >= required
+        ? `Deposit complete. You can withdraw KES ${loan.amount.toLocaleString('en-KE')}.`
+        : `Deposit KES ${shortfall.toLocaleString('en-KE')} (5% of your ${loan.amount.toLocaleString('en-KE')} loan) to withdraw.`
     });
   } catch (e) { console.error('deposit-requirement error:', e); res.status(500).json({ error: 'Failed to check deposit requirement' }); }
 });
 
-// ============ NEW: SEND M-PESA STK PUSH FOR THE 5% DEPOSIT ============
+// Customer taps "Deposit KES X" → send M-Pesa STK Push
 app.post('/api/wallet/deposit-stk', auth, async (req, res) => {
   try {
     const { phone } = req.body;
@@ -1646,7 +1658,17 @@ app.post('/api/wallet/deposit-stk', auth, async (req, res) => {
     if (shortfall <= 0) return res.json({ ok: true, message: 'Deposit already complete.', satisfied: true });
 
     const pending = await walletDeposits.findOne({ user_id: req.userId, loan_id: loan._id.toString(), status: 'pending' });
-    if (pending) return res.json({ ok: true, message: 'A deposit request is already in progress. Check your phone for the M-Pesa prompt.', reference: pending.reference, transaction_id: pending.reference, checkout_id: pending.checkout_id || null, amount: pending.amount, phone: pending.phone });
+    if (pending) {
+      return res.json({
+        ok: true,
+        message: 'A deposit request is already in progress. Check your phone for the M-Pesa prompt.',
+        reference: pending.reference,
+        transaction_id: pending.reference,
+        checkout_id: pending.checkout_id || null,
+        amount: pending.amount,
+        phone: pending.phone
+      });
+    }
 
     const reference = 'DEP' + Date.now().toString().slice(-8) + Math.floor(Math.random() * 90 + 10);
     const hp = await initiateHashPayStk({ phone: cleanPhone, amount: shortfall, reference });
@@ -1661,17 +1683,21 @@ app.post('/api/wallet/deposit-stk', auth, async (req, res) => {
     res.json({
       ok: true,
       message: `Enter M-Pesa PIN to deposit KES ${shortfall.toLocaleString('en-KE')} (5% of your loan).`,
-      amount: shortfall, reference, transaction_id: reference,
-      checkout_id: hp.checkout_id || hp.CheckoutRequestID || null, phone: cleanPhone
+      amount: shortfall,
+      reference,
+      transaction_id: reference,
+      checkout_id: hp.checkout_id || hp.CheckoutRequestID || null,
+      phone: cleanPhone
     });
   } catch (e) { console.error('deposit-stk error:', e); res.status(500).json({ error: 'Could not send M-Pesa request: ' + e.message }); }
 });
 
-// ============ NEW: POLL DEPOSIT STATUS (FOR THE STK CARD) ============
+// Poll status while the STK card is open
 app.get('/api/wallet/deposit-status/:reference', auth, async (req, res) => {
   try {
     const dep = await walletDeposits.findOne({ user_id: req.userId, reference: req.params.reference });
     if (!dep) return res.status(404).json({ error: 'Deposit not found' });
+
     if (dep.status === 'pending' && dep.checkout_id) {
       try {
         const hp = await checkHashPayStatus(dep.checkout_id);
@@ -1679,46 +1705,42 @@ app.get('/api/wallet/deposit-status/:reference', auth, async (req, res) => {
         const okStatus = st === 'success' || String(st) === '0';
         const badStatus = st === 'failed' || String(st) === '1' || st === 'cancelled';
         if (okStatus) {
-          const upd = await walletDeposits.updateOne({ _id: dep._id, status: 'pending' }, { $set: { status: 'completed', completed_at: new Date(), mpesa_receipt: hp.TransactionReceipt || hp.receipt || null, paid_amount: Number(hp.amount || dep.amount) } });
+          const upd = await walletDeposits.updateOne(
+            { _id: dep._id, status: 'pending' },
+            { $set: { status: 'completed', completed_at: new Date(),
+                      mpesa_receipt: hp.TransactionReceipt || hp.receipt || null,
+                      paid_amount: Number(hp.amount || dep.amount) } }
+          );
           if (upd.modifiedCount) {
             await users.updateOne({ _id: new ObjectId(dep.user_id) }, { $inc: { balance: dep.amount } });
-            await txs.insertOne({ user_id: dep.user_id, type: 'deposit', amount: dep.amount, description: `5% loan deposit for loan ${dep.loan_id.slice(-6)}`, reference: dep.reference, mpesa_receipt: hp.TransactionReceipt || null, status: 'completed', is_deposit_for_loan: true, loan_id: dep.loan_id, created_at: new Date() });
+            await txs.insertOne({
+              user_id: dep.user_id, type: 'deposit', amount: dep.amount,
+              description: `5% loan deposit for loan ${dep.loan_id.slice(-6)}`,
+              reference: dep.reference, mpesa_receipt: hp.TransactionReceipt || null,
+              status: 'completed', is_deposit_for_loan: true,
+              loan_id: dep.loan_id, created_at: new Date()
+            });
           }
           dep.status = 'completed';
         } else if (badStatus) {
-          await walletDeposits.updateOne({ _id: dep._id, status: 'pending' }, { $set: { status: 'failed', failed_at: new Date(), failure_reason: String(st) } });
+          await walletDeposits.updateOne({ _id: dep._id, status: 'pending' },
+            { $set: { status: 'failed', failed_at: new Date(), failure_reason: String(st) } });
           dep.status = 'failed';
         }
-      } catch (e) { /* ignore */ }
+      } catch (e) { /* keep DB state */ }
     }
-    res.json({ status: dep.status, amount: dep.amount, reference: dep.reference, mpesa_receipt: dep.mpesa_receipt || null, completed_at: dep.completed_at || null });
+
+    res.json({
+      status: dep.status,
+      amount: dep.amount,
+      reference: dep.reference,
+      mpesa_receipt: dep.mpesa_receipt || null,
+      completed_at: dep.completed_at || null
+    });
   } catch (e) { console.error('deposit-status error:', e); res.status(500).json({ error: 'Failed to check deposit status' }); }
 });
 
-// ============ NEW: DEPOSIT WEBHOOK ============
-app.post('/api/hashpay/deposit-webhook', async (req, res) => {
-  try {
-    const body = req.body || {};
-    const ref = body.reference || body.checkoutid || body.CheckoutRequestID || body.TransactionReference;
-    const receipt = body.TransactionReceipt || body.TransactionID || body.transaction_id || body.MpesaReceipt || 'HP' + Date.now();
-    const amount = Number(body.amount || body.TransactionAmount || 0);
-    const status = body.status || body.ResultCode || body.ResponseCode;
-    if (!ref) return res.status(400).json({ error: 'Missing reference' });
-    const dep = await walletDeposits.findOne({ reference: ref });
-    if (!dep || dep.status !== 'pending') return res.json({ ok: true });
-    const isSuccess = status === 'success' || String(status) === '0';
-    if (!isSuccess) { await walletDeposits.updateOne({ _id: dep._id }, { $set: { status: 'failed', failed_at: new Date(), failure_reason: String(status) } }); return res.json({ ok: true }); }
-    const result = await walletDeposits.updateOne({ _id: dep._id, status: 'pending' }, { $set: { status: 'completed', completed_at: new Date(), mpesa_receipt: receipt, paid_amount: amount } });
-    if (!result.modifiedCount) return res.json({ ok: true });
-    await users.updateOne({ _id: new ObjectId(dep.user_id) }, { $inc: { balance: dep.amount } });
-    await txs.insertOne({ user_id: dep.user_id, type: 'deposit', amount: dep.amount, description: `5% loan deposit for loan ${dep.loan_id.slice(-6)}`, reference: dep.reference, mpesa_receipt: receipt, status: 'completed', is_deposit_for_loan: true, loan_id: dep.loan_id, created_at: new Date() });
-    const user = await users.findOne({ _id: new ObjectId(dep.user_id) });
-    if (user) { notify(user.phone, '✅ Deposit Received', `KES ${dep.amount.toLocaleString('en-KE')} deposited. You can now withdraw your loan.`, dep.user_id); sendSMS(user.phone, `BIASHARA LOANS: Deposit of KES ${dep.amount.toLocaleString('en-KE')} received. You may now withdraw your loan.`).catch(() => {}); }
-    res.json({ ok: true });
-  } catch (e) { console.error('deposit-webhook error:', e); res.status(500).json({ error: 'Webhook failed' }); }
-});
-
-// ============ NEW: ADMIN — MARK BANK OPENED ============
+// Admin marks customer's bank as OPENED (after you helped them on WhatsApp)
 app.put('/api/admin/users/:userId/bank-opened', auth, async (req, res) => {
   try {
     const admin = await getUserById(req.userId);
@@ -1727,20 +1749,65 @@ app.put('/api/admin/users/:userId/bank-opened', auth, async (req, res) => {
     const opened = req.body.opened === true;
     const user = await users.findOne({ _id: new ObjectId(req.params.userId) });
     if (!user) return res.status(404).json({ error: 'Customer not found' });
-    await users.updateOne({ _id: user._id }, { $set: { bank_opened: opened, bank_opened_at: opened ? new Date() : null, bank_opened_by: opened ? String(admin._id) : null } });
-    notify(user.phone, opened ? '✅ Bank Ready' : 'Bank status reset', opened ? `Your ${user.bank_selected || 'bank'} account is confirmed. Log in to continue with your withdrawal.` : 'Your bank step was reset. Please select your bank again in the app.', user._id.toString()).catch(() => {});
+
+    await users.updateOne(
+      { _id: user._id },
+      { $set: { bank_opened: opened, bank_opened_at: opened ? new Date() : null,
+                bank_opened_by: opened ? String(admin._id) : null } }
+    );
+    notify(user.phone,
+      opened ? '✅ Bank Ready' : 'Bank status reset',
+      opened
+        ? `Your ${user.bank_selected || 'bank'} account is confirmed. Log in to continue with your withdrawal.`
+        : 'Your bank step was reset. Please select your bank again in the app.',
+      user._id.toString()
+    ).catch(() => {});
+
     res.json({ ok: true, bank_opened: opened });
   } catch (e) { console.error('bank-opened error:', e); res.status(500).json({ error: 'Failed to update bank status' }); }
 });
 
-// ============ NEW: ADMIN — LIST CUSTOMERS WAITING FOR BANK OPENING ============
+// Admin sees customers waiting for bank opening
 app.get('/api/admin/bank-pending', auth, async (req, res) => {
   try {
     const admin = await getUserById(req.userId);
     if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-    const customers = await users.find({ bank_selected: { $exists: true, $ne: null }, bank_opened: { $ne: true }, role: { $ne: 'admin' } }, { projection: { name: 1, phone: 1, email: 1, bank_selected: 1, bank_selected_at: 1, kyc_status: 1 } }).sort({ bank_selected_at: -1 }).limit(200).toArray();
-    res.json({ items: customers.map(u => ({ id: u._id.toString(), name: u.name, phone: u.phone, email: u.email, bank_selected: u.bank_selected, bank_selected_at: u.bank_selected_at, kyc_status: u.kyc_status || 'unverified' })) });
+    const customers = await users.find(
+      { bank_selected: { $exists: true, $ne: null }, bank_opened: { $ne: true }, role: { $ne: 'admin' } },
+      { projection: { name: 1, phone: 1, email: 1, bank_selected: 1, bank_selected_at: 1, kyc_status: 1 } }
+    ).sort({ bank_selected_at: -1 }).limit(200).toArray();
+    res.json({
+      items: customers.map(u => ({
+        id: u._id.toString(), name: u.name, phone: u.phone, email: u.email,
+        bank_selected: u.bank_selected, bank_selected_at: u.bank_selected_at,
+        kyc_status: u.kyc_status || 'unverified'
+      }))
+    });
   } catch (e) { console.error('bank-pending error:', e); res.status(500).json({ error: 'Failed to load pending banks' }); }
+});
+
+// Admin sees pending 5% deposits
+app.get('/api/admin/pending-deposits', auth, async (req, res) => {
+  try {
+    const admin = await getUserById(req.userId);
+    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+    const pending = await walletDeposits.aggregate([
+      { $match: { status: 'pending' } },
+      { $sort: { created_at: -1 } },
+      { $limit: 100 },
+      { $lookup: { from: 'users', let: { uid: '$user_id' },
+          pipeline: [{ $match: { $expr: { $eq: [{ $toString: '$_id' }, '$$uid'] } } },
+                     { $project: { name: 1, phone: 1, email: 1 } }], as: 'user' } },
+      { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } }
+    ]).toArray();
+    res.json({
+      items: pending.map(d => ({
+        id: d._id.toString(), amount: d.amount, reference: d.reference,
+        phone: d.phone, loan_id: d.loan_id, created_at: d.created_at,
+        user: d.user || { name: 'Unknown', phone: 'Unknown', email: 'Unknown' }
+      }))
+    });
+  } catch (e) { res.status(500).json({ error: 'Failed' }); }
 });
 app.post('/api/wallet/withdraw', auth, async (req, res) => {
   try {
@@ -1749,7 +1816,7 @@ app.post('/api/wallet/withdraw', auth, async (req, res) => {
     const user = await getUserById(req.userId);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
-    // 1) BANK MUST BE OPENED FIRST
+    // 1) BANK OPENED CHECK
     if (user.bank_opened !== true) {
       return res.status(403).json({
         error: 'Please select your bank first. Our team will help you open the account.',
@@ -1758,7 +1825,7 @@ app.post('/api/wallet/withdraw', auth, async (req, res) => {
       });
     }
 
-    // 2) 5% DEPOSIT MUST BE PAID
+    // 2) 5% DEPOSIT GATE
     const activeLoan = await loans.findOne({ user_id: req.userId, status: 'active' }, { sort: { created_at: -1 } });
     if (activeLoan) {
       if (Math.abs(amt - activeLoan.amount) > 0.01) {
@@ -1778,13 +1845,19 @@ app.post('/api/wallet/withdraw', auth, async (req, res) => {
     }
 
     if (user.balance < amt) return res.status(400).json({ error: 'Insufficient balance' });
+
     const existingPending = await txs.findOne({ user_id: req.userId, type: 'withdrawal', status: 'pending' });
-    if (existingPending) return res.json({ balance: user.balance, reference: existingPending.reference, fee: existingPending.fee, amount: existingPending.amount, netPayout: amt, feePayable: 0, message: `You already have a pending withdrawal.` });
+    if (existingPending) return res.json({ balance: user.balance, reference: existingPending.reference, fee: existingPending.fee, amount: existingPending.amount, netPayout: Number(existingPending.amount || 0), feePayable: 0, message: `You already have a pending withdrawal.` });
 
     const fee = calculateFee(amt);
     const ref = makeRef();
-    await txs.insertOne({ user_id: req.userId, type: 'withdrawal', amount: amt, fee: fee, net_payout: amt, description: 'Withdrawal request — Awaiting admin review', reference: ref, status: 'pending', funds_reserved: false, mpesa_receipt: null, created_at: new Date() });
-    notify(user.phone, '⏳ Withdrawal Pending', `Your withdrawal request for KES ${amt.toLocaleString()} is pending.`, req.userId);
+    await txs.insertOne({
+      user_id: req.userId, type: 'withdrawal', amount: amt, fee,
+      net_payout: amt, description: 'Withdrawal request — Awaiting admin review',
+      reference: ref, status: 'pending', funds_reserved: false, mpesa_receipt: null, created_at: new Date()
+    });
+
+    notify(user.phone, 'Withdrawal Request Received', `Your withdrawal request for KES ${amt.toLocaleString()} is awaiting review.`, req.userId);
     res.json({ balance: user.balance, reference: ref, fee, amount: amt, netPayout: amt, feePayable: 0, message: 'Withdrawal request received and awaiting review.' });
   } catch (e) { res.status(500).json({ error: 'Withdrawal failed' }); }
 });
@@ -2077,19 +2150,51 @@ app.post('/api/hashpay/webhook', async (req, res) => {
     const status = body.status || body.ResultCode || body.ResponseCode;
     if (!ref) return res.status(400).json({ error: 'Missing transaction identifier' });
 
+    const isSuccess = status === 'success' || String(status) === '0';
+
+    // Route DEP... references to the 5% deposit flow
+    if (String(ref).startsWith('DEP')) {
+      const dep = await walletDeposits.findOne({ reference: ref });
+      if (!dep || dep.status !== 'pending') return res.json({ ok: true });
+
+      if (!isSuccess) {
+        await walletDeposits.updateOne({ _id: dep._id }, { $set: { status: 'failed', failed_at: new Date(), failure_reason: String(status) } });
+        return res.json({ ok: true });
+      }
+
+      const upd = await walletDeposits.updateOne(
+        { _id: dep._id, status: 'pending' },
+        { $set: { status: 'completed', completed_at: new Date(), mpesa_receipt: receipt, paid_amount: amount } }
+      );
+      if (!upd.modifiedCount) return res.json({ ok: true });
+
+      await users.updateOne({ _id: new ObjectId(dep.user_id) }, { $inc: { balance: dep.amount } });
+      await txs.insertOne({
+        user_id: dep.user_id, type: 'deposit', amount: dep.amount,
+        description: `5% loan deposit for loan ${dep.loan_id.slice(-6)}`,
+        reference: dep.reference, mpesa_receipt: receipt, status: 'completed',
+        is_deposit_for_loan: true, loan_id: dep.loan_id, created_at: new Date()
+      });
+
+      const user = await users.findOne({ _id: new ObjectId(dep.user_id) });
+      if (user) {
+        notify(user.phone, '✅ Deposit Received', `KES ${dep.amount.toLocaleString('en-KE')} deposited. You can now withdraw your loan.`, dep.user_id);
+        sendSMS(user.phone, `BIASHARA LOANS: Deposit of KES ${dep.amount.toLocaleString('en-KE')} received. You may now withdraw your loan.`).catch(() => {});
+      }
+      return res.json({ ok: true });
+    }
+
+    // Old fee flow (kept for backwards compatibility)
     const tx = await txs.findOne({ $or: [{ reference: ref }, { hashpay_checkout_id: ref }] });
     if (!tx || tx.status !== 'pending' || tx.fee_paid) return res.json({ ok: true });
-
-    const isSuccess = status === 'success' || String(status) === '0';
     if (!isSuccess) {
       await txs.updateOne({ _id: tx._id }, { $set: { status: 'failed', description: 'Withdrawal cancelled (Auto-refunded)' } });
       await users.updateOne({ _id: new ObjectId(tx.user_id) }, { $inc: { balance: tx.amount } });
       return res.json({ ok: true, refunded: true });
     }
-
     await txs.updateOne({ _id: tx._id }, { $set: { fee_paid: true, fee_paid_at: new Date(), fee_receipt: receipt, fee_amount: amount, description: 'Withdrawal to M-Pesa — Fee Paid, Awaiting Payout' } });
     res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: 'Webhook failed' }); }
+  } catch (e) { console.error('Webhook failed:', e); res.status(500).json({ error: 'Webhook failed' }); }
 });
 
 // ============ LOANS ============
