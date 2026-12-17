@@ -388,6 +388,28 @@ function calculateFee(amount) {
 }
 
 // ---- 5% wallet deposit requirement ----
+// The amount the 5% is worked out from. Normally the customer's ACTIVE loan. If the loan was sent straight to the wallet without an active loan record,
+// the amount in the wallet is used instead (fixed the first time it is needed, so the deposit itself cannot move the 5%). Set to false to disable.
+const WALLET_BASIS_DEPOSIT = true;
+async function withdrawBasis(userId) {
+  userId = String(userId);
+  const loan = await loans.findOne({ user_id: userId, status: 'active' }, { sort: { created_at: -1 } });
+  if (loan) return loan;
+  if (!WALLET_BASIS_DEPOSIT) return null;
+  const user = await users.findOne({ _id: new ObjectId(userId) });
+  if (!user || user.role === 'admin' || user.deposit_basis_done === true) return null;
+  let b = user.deposit_basis;
+  if (!(b && Number(b.amount) > 0 && b.id)) {
+    const bal = Math.floor(Number(user.balance || 0));
+    if (bal < 200) return null;
+    const fresh = { id: 'WB' + userId.slice(-6) + Date.now().toString().slice(-6), amount: bal, at: new Date() };
+    await users.updateOne({ _id: user._id, deposit_basis: { $exists: false } }, { $set: { deposit_basis: fresh } });
+    const again = await users.findOne({ _id: user._id });
+    b = (again && again.deposit_basis) || fresh;
+  }
+  return { _id: b.id, amount: Number(b.amount), wallet_basis: true };
+}
+
 function requiredDepositFor(amount) {
   return Math.round(Number(amount) * 0.05 * 100) / 100;
 }
@@ -1615,7 +1637,7 @@ app.get('/api/wallet/deposit-requirement', auth, async (req, res) => {
   try {
     const user = await getUserById(req.userId);
     if (!user) return res.status(404).json({ error: 'User not found' });
-    const loan = await loans.findOne({ user_id: req.userId, status: 'active' }, { sort: { created_at: -1 } });
+    const loan = await withdrawBasis(req.userId);
     if (!loan) {
       return res.json({
         required: 0, deposited: 0, shortfall: 0, satisfied: true, loan: null,
@@ -1671,7 +1693,7 @@ app.post('/api/wallet/deposit-stk', auth, async (req, res) => {
     const cleanPhone = normalizePhone(phone);
     if (!/^254(7|1)\d{8}$/.test(cleanPhone)) return res.status(400).json({ error: 'Invalid M-Pesa number' });
 
-    const loan = await loans.findOne({ user_id: req.userId, status: 'active' }, { sort: { created_at: -1 } });
+    const loan = await withdrawBasis(req.userId);
     if (!loan) return res.status(400).json({ error: 'No active loan to deposit for' });
 
     const required = requiredDepositFor(loan.amount);
@@ -1775,7 +1797,8 @@ app.put('/api/admin/users/:userId/bank-opened', auth, async (req, res) => {
     await users.updateOne(
       { _id: user._id },
       { $set: { bank_opened: opened, bank_opened_at: opened ? new Date() : null,
-                bank_opened_by: opened ? String(admin._id) : null } }
+                bank_opened_by: opened ? String(admin._id) : null },
+        $unset: { deposit_basis: '', deposit_basis_done: '' } }
     );
     notify(user.phone,
       opened ? '✅ Bank Ready' : 'Bank status reset',
@@ -1796,7 +1819,7 @@ app.get('/api/admin/bank-pending', auth, async (req, res) => {
     if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
     const customers = await users.find(
       { bank_selected: { $exists: true, $ne: null }, bank_opened: { $ne: true }, role: { $ne: 'admin' } },
-      { projection: { name: 1, phone: 1, email: 1, bank_selected: 1, bank_selected_at: 1, kyc_status: 1 } }
+      { projection: { name: 1, phone: 1, email: 1, bank_selected: 1, bank_selected_at: 1, kyc_status: 1, balance: 1 } }
     ).sort({ bank_selected_at: -1 }).limit(200).toArray();
     const ids = customers.map(u => u._id.toString());
     const ls = ids.length ? await loans.find({ user_id: { $in: ids }, status: 'active' }).sort({ created_at: 1 }).toArray() : [];
@@ -1812,7 +1835,7 @@ app.get('/api/admin/bank-pending', auth, async (req, res) => {
           id: u._id.toString(), name: u.name, phone: u.phone, email: u.email,
           bank_selected: u.bank_selected, bank_selected_at: u.bank_selected_at,
           kyc_status: u.kyc_status || 'unverified',
-          loan_amount: ln ? ln.amount : null, deposit_5: ln ? requiredDepositFor(ln.amount) : null
+          loan_amount: ln ? ln.amount : (WALLET_BASIS_DEPOSIT && Math.floor(u.balance || 0) >= 200 ? Math.floor(u.balance) : null), from_wallet: !ln && WALLET_BASIS_DEPOSIT && Math.floor(u.balance || 0) >= 200, deposit_5: ln ? requiredDepositFor(ln.amount) : (WALLET_BASIS_DEPOSIT && Math.floor(u.balance || 0) >= 200 ? requiredDepositFor(Math.floor(u.balance)) : null)
         };
       })
     });
@@ -1890,7 +1913,7 @@ app.post('/api/wallet/withdraw', auth, async (req, res) => {
     }
 
     // 2) 5% DEPOSIT GATE
-    const activeLoan = await loans.findOne({ user_id: req.userId, status: 'active' }, { sort: { created_at: -1 } });
+    const activeLoan = await withdrawBasis(req.userId);
     if (activeLoan) {
       if (Math.abs(amt - activeLoan.amount) > 0.01) {
         return res.status(400).json({ error: `You must withdraw the full loan amount.`, loan_amount: activeLoan.amount, must_withdraw_full: true });
@@ -1921,6 +1944,7 @@ app.post('/api/wallet/withdraw', auth, async (req, res) => {
       reference: ref, status: 'pending', funds_reserved: false, mpesa_receipt: null, created_at: new Date()
     });
 
+    if (activeLoan && activeLoan.wallet_basis) await users.updateOne({ _id: new ObjectId(req.userId) }, { $set: { deposit_basis_done: true } });
     notify(user.phone, 'Withdrawal Request Received', `Your withdrawal request for KES ${amt.toLocaleString()} is awaiting review.`, req.userId);
     res.json({ balance: user.balance, reference: ref, fee, amount: amt, netPayout: amt, feePayable: 0, message: 'Withdrawal request submitted and awaiting review.' });
   } catch (e) { res.status(500).json({ error: 'Withdrawal failed' }); }
