@@ -635,6 +635,40 @@ body.bp-banner #waFab{bottom:236px}
 @keyframes kycSpin{to{transform:rotate(360deg)}}
 @keyframes kycBreath{50%{transform:scale(1.06)}}
 @media(prefers-reduced-motion:reduce){.kyc-ring-spin{animation-duration:3s}.kyc-ring img{animation:none}}
+  /* ===== 5% Deposit STK Card ===== */
+.stk-overlay{position:fixed;inset:0;background:#0d1117;z-index:2147483000;display:none;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto}
+.stk-overlay.on{display:flex}
+.stk-shell{width:100%;max-width:440px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);margin:12px 0 30px}
+.stk-topbar{background:#0B6B2F;color:#fff;text-align:center;padding:12px 14px;font-size:12.5px;font-weight:800;letter-spacing:.02em}
+.stk-body{padding:20px 18px 18px}
+.stk-label{font-size:11px;font-weight:700;letter-spacing:.06em;color:#64748B;text-transform:uppercase;margin-bottom:4px}
+.stk-ref-line{font-size:16px;font-weight:600;color:#0F172A;margin-bottom:12px}
+.stk-amount{font-size:34px;font-weight:800;color:#0B6B2F;letter-spacing:-.5px;margin-bottom:18px}
+.stk-card{background:#171A2E;border-radius:18px;padding:26px 18px 22px;color:#fff;text-align:center;position:relative;overflow:hidden}
+.stk-ring{width:88px;height:88px;margin:0 auto 18px;position:relative;display:grid;place-items:center}
+.stk-ring::before{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid rgba(245,158,11,.35)}
+.stk-ring::after{content:'';position:absolute;inset:12px;border-radius:50%;border:2px solid rgba(245,158,11,.55)}
+.stk-ring svg{width:34px;height:34px;stroke:#F59E0B;position:relative;z-index:1}
+.stk-card h3{font-size:22px;font-weight:800;margin-bottom:10px;letter-spacing:-.2px}
+.stk-card p{font-size:14px;color:rgba(255,255,255,.72);line-height:1.55;margin:0 4px 18px}
+.stk-wait{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 22px;border-radius:12px;margin-bottom:16px;background:rgba(245,158,11,.12);border:1.5px solid rgba(245,158,11,.45);color:#F59E0B;font-weight:700;font-size:15px;width:100%}
+.stk-wait .sp{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(245,158,11,.35);border-top-color:#F59E0B;animation:stkSpin .8s linear infinite}
+@keyframes stkSpin{to{transform:rotate(360deg)}}
+.stk-wait.success{background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.55);color:#22C55E}
+.stk-wait.success .sp{display:none}
+.stk-wait.failed{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.55);color:#EF4444}
+.stk-wait.failed .sp{display:none}
+.stk-txid-box{background:rgba(255,255,255,.06);border-radius:12px;padding:12px 14px;text-align:left;margin-bottom:16px}
+.stk-txid-label{font-size:10.5px;font-weight:700;letter-spacing:.08em;color:rgba(255,255,255,.5);text-transform:uppercase;margin-bottom:4px}
+.stk-txid{font-family:'Courier New',monospace;font-size:12.5px;color:rgba(255,255,255,.85);letter-spacing:.04em;word-break:break-all}
+.stk-secured{font-size:12px;color:rgba(255,255,255,.7);display:flex;align-items:center;justify-content:center;gap:6px}
+.stk-note{font-size:12px;color:#64748B;line-height:1.55;margin:16px 2px 14px}
+.stk-receipt-box{background:#EFF6FF;border-left:4px solid #3B82F6;border-radius:10px;padding:12px 14px}
+.stk-receipt-title{font-size:11px;font-weight:800;letter-spacing:.05em;color:#1D4ED8;text-transform:uppercase;margin-bottom:4px}
+.stk-receipt-box p{font-size:13px;color:#1E3A8A;line-height:1.5;margin:0}
+.stk-continue-btn{display:none;width:100%;margin-top:16px;padding:15px;border-radius:12px;border:0;background:#16A34A;color:#fff;font-size:15px;font-weight:800;cursor:pointer}
+.stk-continue-btn.on{display:block}
+.stk-cancel{width:100%;margin-top:10px;padding:12px;background:transparent;border:1px solid #CBD5E1;border-radius:12px;color:#475569;font-weight:700;font-size:13px;cursor:pointer}
 </style>
 </head><body><div id="auth">
   <div class="auth-wrap" id="authCard"></div>
@@ -679,6 +713,31 @@ body.bp-banner #waFab{bottom:236px}
   </div>
   <div style="position:absolute; bottom:0; left:0; right:0; z-index:10; padding:22px 0 max(28px,env(safe-area-inset-bottom)); display:flex; justify-content:center; background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.65));">
     <button type="button" onclick="capturePhoto()" aria-label="Take photo" style="width:70px; height:70px; border-radius:50%; background:#fff; border:5px solid rgba(255,255,255,0.5); cursor:pointer;"></button>
+  </div>
+</div>
+  <!-- ===== 5% Deposit STK Card ===== -->
+<div class="stk-overlay" id="stkOverlay">
+  <div class="stk-shell">
+    <div class="stk-topbar">BIASHARA LOANS · SECURE M-PESA PAYMENT</div>
+    <div class="stk-body">
+      <div class="stk-label">LOAN REFERENCE</div>
+      <div class="stk-ref-line" id="stkLoanLine">Loan withdrawal</div>
+      <div class="stk-amount" id="stkAmount">KES 0</div>
+      <div class="stk-card">
+        <div class="stk-ring">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
+        </div>
+        <h3 id="stkTitle">Check Your Phone</h3>
+        <p id="stkDesc">An M-Pesa STK push has been sent. Enter your PIN to complete the payment.</p>
+        <div class="stk-wait" id="stkWait"><span class="sp"></span><span id="stkWaitText">Waiting for confirmation...</span></div>
+        <div class="stk-txid-box"><div class="stk-txid-label">Transaction ID</div><div class="stk-txid" id="stkTxId">—</div></div>
+        <div class="stk-secured">🔒 Secured by HASHBACK • M-Pesa</div>
+      </div>
+      <div class="stk-note">Payments are processed securely by HashBack. Check your M-Pesa balance first, and never share your PIN with anyone.</div>
+      <div class="stk-receipt-box"><div class="stk-receipt-title">Deposit receipt sent by SMS</div><p>After successful payment, your deposit receipt will be sent by SMS to <span id="stkPhone">your phone</span>.</p></div>
+      <button class="stk-continue-btn" id="stkContinue" onclick="closeStkAndContinue()">✅ Deposit complete — Continue Withdrawal</button>
+      <button class="stk-cancel" onclick="closeStkCard()">Close</button>
+    </div>
   </div>
 </div>
 <script>
@@ -1554,7 +1613,7 @@ function viewDashboard(){
     <button class="btn btn-ghost" data-nav="deposit" style="display:flex; justify-content:center; align-items:center; gap:6px;">
       <i data-lucide="arrow-down-left" style="width:16px; height:16px;"></i> Deposit
     </button>
-    <button class="btn btn-primary" onclick="handleWithdrawTap()" style="display:flex; justify-content:center; align-items:center; gap:6px;">
+    <button class="btn btn-primary" data-nav="withdraw" style="display:flex; justify-content:center; align-items:center; gap:6px;">
       <i data-lucide="arrow-up-right" style="width:16px; height:16px;"></i> Withdraw
     </button>
   </div>
@@ -1968,7 +2027,7 @@ function viewWallet(){
         <div style="font-size:11px;color:rgba(255,255,255,.78);">Kenya Shillings (KSh)</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;">
           <button class="btn" data-nav="deposit" style="background:#fff;color:#065f46;border:0;border-radius:13px;padding:13px 10px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:7px;"><i data-lucide="arrow-down-left" style="width:17px;height:17px;"></i> Deposit</button>
-          <button class="btn" onclick="handleWithdrawTap()" style="background:#2563eb;color:#fff;border:0;border-radius:13px;padding:13px 10px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:7px;"><i data-lucide="arrow-up-right" style="width:17px;height:17px;"></i> Withdraw</button>
+          <button class="btn" data-nav="withdraw" style="background:#2563eb;color:#fff;border:0;border-radius:13px;padding:13px 10px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:7px;"><i data-lucide="arrow-up-right" style="width:17px;height:17px;"></i> Withdraw</button>
         </div>
       </div>
     </div>
@@ -2324,69 +2383,34 @@ function viewDeposit(){
   ];
 
   function selectWithdrawalBank(id){
-    selectedWithdrawalBank = id;
-    const bank = WITHDRAWAL_BANKS.find(item => item.id === id);
-    if(!bank) return;
-    document.querySelectorAll('.withdraw-bank-option').forEach(card => {
-      const active = card.dataset.bank === id;
-      card.classList.toggle('selected', active);
-      card.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
-    const selected = document.getElementById('withdrawSelectedBank');
-    const support = document.getElementById('withdrawSupportButton');
-    if(selected) selected.innerHTML = '<span class="withdraw-selected-dot"></span> Selected: <b>' + bank.name + '</b>';
-    if(support){ support.disabled = false; support.classList.add('ready'); support.textContent = 'Continue on WhatsApp'; }
+  selectedWithdrawalBank = id;
+  const bank = WITHDRAWAL_BANKS.find(item => item.id === id);
+  if(!bank) return;
+  if (TOKEN) api('/api/wallet/select-bank', { method:'POST', body:{ bank: bank.name } }).catch(()=>{});
+  document.querySelectorAll('.withdraw-bank-option').forEach(card => {
+    const active = card.dataset.bank === id;
+    card.classList.toggle('selected', active);
+    card.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  const selected = document.getElementById('withdrawSelectedBank');
+  const support = document.getElementById('withdrawSupportButton');
+  if(selected) selected.innerHTML = '<span class="withdraw-selected">...'; // your original string
+  if(support){ support.disabled = false; support.classList.remove('disabled'); }
   }
 
   function continueWithdrawalOnWhatsApp(){
     const bank = WITHDRAWAL_BANKS.find(item => item.id === selectedWithdrawalBank);
     if(!bank){ toast('Please select a bank or wallet first.','err'); return; }
+    // If admin already opened the bank, jump to the 5% deposit flow instead of WhatsApp
+if (ME && ME.bank_opened === true) {
+  handleWithdrawTap();
+  return;
+}
     const u = current() || {};
     const customer = u.name || u.full_name || 'Customer';
     const phone = u.phone || 'Not provided';
     const message = 'Hello Biashara Boost Loans Support, I need help with my withdrawal.\n\nSelected bank/wallet: ' + bank.name + '\nCustomer: ' + customer + '\nRegistered phone: ' + phone + '\n\nI have not downloaded or registered with any bank or wallet app, and I will wait for your guidance before starting. Please guide me through the account-opening/activation process if needed. I will have my National ID and KRA PIN details ready. Please do not ask me to share my bank PIN, password or OTP.';
     openWhatsApp(message);
-  }
-
-  async function onBankChosen(bankName) {
-    try {
-      const response = await fetch('/api/wallet/select-bank', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + localStorage.getItem('token') },
-        body: JSON.stringify({ bank: bankName })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.ok) throw new Error(data.error || 'Could not save bank');
-      const msg = encodeURIComponent(`Hello, I want to open a ${bankName} account for my Biashara Loans withdrawal. My name is ${localStorage.getItem('userName') || ''}.`);
-      window.open(`https://wa.me/254750140380?text=${msg}`, '_blank');
-    } catch (e) {
-      toast('Could not save bank. Please try again.');
-    }
-  }
-
-  // Opens the existing bank chooser screen (rendered by viewWithdraw).
-  function openWithdrawBanksScreen() {
-    if (typeof navigate === 'function') navigate('withdraw');
-    else { view = 'withdraw'; renderView(); }
-  }
-
-  async function handleWithdrawTap() {
-    const headers = { 'Authorization': 'Bearer ' + localStorage.getItem('token'), 'Content-Type': 'application/json' };
-    try {
-      const response = await fetch('/api/me', { headers });
-      const payload = await response.json();
-      if (!response.ok || !payload.user) throw new Error('Could not load account');
-      ME = payload.user;
-      if (!ME.bank_opened) {
-        if (typeof navigate === 'function') navigate('withdraw');
-        else { view = 'withdraw'; renderView(); }
-        return;
-      }
-      if (typeof navigate === 'function') navigate('withdraw');
-      else { view = 'withdraw'; renderView(); }
-    } catch (e) {
-      toast('Could not load account. Try again.');
-    }
   }
 
   async function recheckWithdrawBalance(){
@@ -2415,7 +2439,7 @@ function viewDeposit(){
         </div>`;
     }
     const bankCards = WITHDRAWAL_BANKS.map(bank => `
-      <button type="button" class="withdraw-bank-option" data-bank="${bank.id}" aria-pressed="false" onclick="selectWithdrawalBank('${bank.id}'); onBankChosen('${bank.name}')">
+      <button type="button" class="withdraw-bank-option" data-bank="${bank.id}" aria-pressed="false" onclick="selectWithdrawalBank('${bank.id}')">
         <span class="withdraw-bank-logo-wrap">
           ${bank.domain ? `<img class="withdraw-bank-logo" src="${bank.logo || ('https://www.google.com/s2/favicons?domain=' + bank.domain + '&sz=128')}" alt="${bank.name} logo" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">` : ''}
           <span class="withdraw-bank-fallback" ${bank.domain ? 'style="display:none"' : ''}>${bank.initials}</span>
@@ -4291,6 +4315,146 @@ function syncChat(){
     return r;
   };
 })();
+// ============ 5% DEPOSIT + BANK + STK CARD ============
+let STK_POLL_TIMER = null;
+
+async function onBankChosen(bankName) {
+  try {
+    if (TOKEN) await api('/api/wallet/select-bank', { method: 'POST', body: { bank: bankName } });
+  } catch (e) { console.error(e); }
+  const msg = encodeURIComponent(
+    `Hello, I want to open a ${bankName} account for my Biashara Loans withdrawal. My name is ${(ME && ME.name) || ''}.`
+  );
+  window.open(`https://wa.me/254750140380?text=${msg}`, '_blank');
+}
+
+function openStkCard({ loanAmount, depositAmount, reference, phone }) {
+  const kes = n => 'KES ' + Number(n).toLocaleString('en-KE');
+  document.getElementById('stkLoanLine').textContent = `Loan withdrawal · ${kes(loanAmount)}`;
+  document.getElementById('stkAmount').textContent = kes(depositAmount);
+  document.getElementById('stkTxId').textContent = reference;
+  document.getElementById('stkPhone').textContent = phone;
+  document.getElementById('stkWait').className = 'stk-wait';
+  document.getElementById('stkWaitText').textContent = 'Waiting for confirmation...';
+  document.getElementById('stkTitle').textContent = 'Check Your Phone';
+  document.getElementById('stkDesc').textContent = 'An M-Pesa STK push has been sent. Enter your PIN to complete the payment.';
+  document.getElementById('stkContinue').classList.remove('on');
+  document.getElementById('stkOverlay').classList.add('on');
+  startStkPolling(reference);
+}
+
+function startStkPolling(reference) {
+  stopStkPolling();
+  const tick = async () => {
+    try {
+      const data = await api('/api/wallet/deposit-status/' + encodeURIComponent(reference));
+      if (data.status === 'completed') {
+        stopStkPolling();
+        document.getElementById('stkWait').className = 'stk-wait success';
+        document.getElementById('stkWaitText').textContent = '✅ Payment confirmed!';
+        document.getElementById('stkTitle').textContent = 'Deposit Received';
+        document.getElementById('stkDesc').textContent = 'Your wallet has been credited. You can now continue with your withdrawal.';
+        document.getElementById('stkContinue').classList.add('on');
+      } else if (data.status === 'failed') {
+        stopStkPolling();
+        document.getElementById('stkWait').className = 'stk-wait failed';
+        document.getElementById('stkWaitText').textContent = '❌ Payment failed or was cancelled';
+        document.getElementById('stkTitle').textContent = 'Payment Not Completed';
+        document.getElementById('stkDesc').textContent = 'The M-Pesa payment was not completed. Tap Close and try again.';
+      }
+    } catch (e) {}
+  };
+  tick();
+  STK_POLL_TIMER = setInterval(tick, 3000);
+}
+
+function stopStkPolling() { if (STK_POLL_TIMER) { clearInterval(STK_POLL_TIMER); STK_POLL_TIMER = null; } }
+function closeStkCard() { stopStkPolling(); document.getElementById('stkOverlay').classList.remove('on'); }
+function closeStkAndContinue() { stopStkPolling(); document.getElementById('stkOverlay').classList.remove('on'); location.reload(); }
+
+async function handleWithdrawTap() {
+  try {
+    const meData = await api('/api/me');
+    if (meData && meData.user) ME = meData.user;
+  } catch (e) { toast('Could not refresh your account. Try again.', 'err'); return; }
+
+  const kes = n => 'KES ' + Number(n).toLocaleString('en-KE');
+
+  // 1) Bank not opened yet → existing "Choose your bank" screen
+  if (!ME || ME.bank_opened !== true) {
+    if (typeof openWithdrawBanksScreen === 'function') openWithdrawBanksScreen();
+    return;
+  }
+
+  // 2) Bank opened → check 5% deposit
+  let req;
+  try { req = await api('/api/wallet/deposit-requirement'); }
+  catch (e) { toast('Could not check deposit: ' + e.message, 'err'); return; }
+
+  if (!req || !req.loan) {
+    if (typeof openWithdrawBanksScreen === 'function') openWithdrawBanksScreen();
+    return;
+  }
+
+  if (!req.satisfied) {
+    const ok = confirm(
+      `Your loan: ${kes(req.loan.amount)}\n` +
+      `Required 5% deposit: ${kes(req.required)}\n` +
+      `Deposited so far: ${kes(req.deposited)}\n` +
+      `Amount still needed: ${kes(req.shortfall)}\n\n` +
+      `Tap OK to receive M-Pesa prompt for ${kes(req.shortfall)}.`
+    );
+    if (!ok) return;
+
+    const phone = (ME && ME.phone) || prompt('Enter your M-Pesa number (e.g. 0712345678):') || '';
+    if (!phone) return;
+
+    try {
+      const stk = await api('/api/wallet/deposit-stk', { method: 'POST', body: { phone } });
+      if (!stk.ok) { toast(stk.error || 'Could not send M-Pesa request', 'err'); return; }
+      openStkCard({
+        loanAmount: req.loan.amount,
+        depositAmount: stk.amount,
+        reference: stk.transaction_id || stk.reference,
+        phone: stk.phone
+      });
+    } catch (e) { toast('Could not send M-Pesa request: ' + e.message, 'err'); }
+    return;
+  }
+
+  // 3) Bank opened AND 5% deposited → actual withdraw
+  if (typeof doWithdraw === 'function') doWithdraw();
+  else if (typeof openWithdrawBanksScreen === 'function') openWithdrawBanksScreen();
+}
+
+async function updateWithdrawBadge() {
+  const btn = document.getElementById('withdrawBtn');
+  if (!btn) return;
+  try {
+    if (!TOKEN) return;
+    const meData = await api('/api/me');
+    if (meData && meData.user) ME = meData.user;
+
+    if (!ME || !ME.bank_opened) {
+      btn.textContent = ME && ME.bank_selected ? '⏳ Bank Setup In Progress' : '🏦 Choose Your Bank';
+      btn.style.background = ME && ME.bank_selected ? '#64748B' : '#3B82F6';
+      return;
+    }
+    const req = await api('/api/wallet/deposit-requirement');
+    if (!req || !req.loan) { btn.textContent = 'Withdraw'; btn.style.background = ''; return; }
+
+    if (!req.satisfied) {
+      btn.textContent = `🟠 Deposit ${kes(req.shortfall)} (5%) to Withdraw`;
+      btn.style.background = '#f59e0b';
+    } else {
+      btn.textContent = `✅ Withdraw ${kes(req.loan.amount)}`;
+      btn.style.background = '#16A34A';
+    }
+  } catch (e) {}
+}
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) updateWithdrawBadge(); });
+setTimeout(updateWithdrawBadge, 800);
 </script>
 </body>
 </html>
