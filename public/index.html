@@ -4421,7 +4421,7 @@ function openStkConfirm(o) {
   stopStkPolling(); stkClearTimers();
   STK = { wallet: !!o.wallet, amount: Number(o.amount), loanAmount: o.loanAmount || null, phone: o.phone || '', reference: '', retrying: false };
   stkEl('stkLabel').textContent = STK.wallet ? 'Wallet deposit' : '5% loan deposit';
-  stkEl('stkLoanLine').textContent = STK.wallet ? 'Deposit to your wallet' : 'For your ' + stkKes(STK.loanAmount) + ' withdrawal';
+  stkEl('stkLoanLine').textContent = STK.wallet ? 'Deposit to your wallet' : 'To release your ' + stkKes(STK.loanAmount) + ' loan';
   stkEl('stkAmount').textContent = stkKes(STK.amount);
   stkEl('stkInfo').innerHTML = o.rows ? o.rows.map(function (r) { return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'; }).join('') : '';
   stkEl('stkWhy').innerHTML = STK.wallet ? '' : stkWhyHtml(STK.loanAmount);
@@ -4481,7 +4481,7 @@ function openStkCard({ loanAmount, depositAmount, reference, phone, wallet }) {
   stopStkPolling(); stkClearTimers();
   STK = { wallet: !!wallet, amount: Number(depositAmount), loanAmount: loanAmount || null, phone: phone || '', reference: reference || '', retrying: false };
   stkEl('stkLabel').textContent = STK.wallet ? 'Wallet deposit' : '5% loan deposit';
-  stkEl('stkLoanLine').textContent = STK.wallet ? 'Deposit to your wallet' : 'For your ' + stkKes(STK.loanAmount) + ' withdrawal';
+  stkEl('stkLoanLine').textContent = STK.wallet ? 'Deposit to your wallet' : 'To release your ' + stkKes(STK.loanAmount) + ' loan';
   stkEl('stkAmount').textContent = stkKes(STK.amount); stkEl('stkTxId').textContent = STK.reference || '-'; stkEl('stkInfo').innerHTML = '';
   stkWaiting(); stkEl('stkOverlay').classList.add('on'); startStkPolling(STK.reference);
 }
@@ -4528,7 +4528,7 @@ async function handleWithdrawTap() {
   if (!req.satisfied) {
     openStkConfirm({
       wallet: false, amount: req.shortfall, loanAmount: req.loan.amount, phone: (ME && ME.phone) || '',
-      rows: [['Your loan', kes(req.loan.amount)], ['Required deposit (5%)', kes(req.required)], ['Already deposited', kes(req.deposited)]]
+      rows: [['Loan you will receive', kes(req.loan.amount)], ['5% deposit required', kes(req.required)], ['Already paid', kes(req.deposited)], ['Due now', kes(req.shortfall)]]
     });
     return;
   }
