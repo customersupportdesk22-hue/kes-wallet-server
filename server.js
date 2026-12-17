@@ -1801,10 +1801,14 @@ app.get('/api/admin/bank-pending', auth, async (req, res) => {
     const ids = customers.map(u => u._id.toString());
     const ls = ids.length ? await loans.find({ user_id: { $in: ids }, status: 'active' }).sort({ created_at: 1 }).toArray() : [];
     const loanBy = {}; ls.forEach(l => { loanBy[l.user_id] = l; });
+    const paidBy = {};
+    for (const l of ls) { paidBy[l.user_id] = await depositedForLoan(l.user_id, l._id.toString()); }
     res.json({
       items: customers.map(u => {
         const ln = loanBy[u._id.toString()];
         return {
+          deposited: ln ? (paidBy[u._id.toString()] || 0) : 0,
+          deposit_paid: ln ? (paidBy[u._id.toString()] || 0) >= requiredDepositFor(ln.amount) : false,
           id: u._id.toString(), name: u.name, phone: u.phone, email: u.email,
           bank_selected: u.bank_selected, bank_selected_at: u.bank_selected_at,
           kyc_status: u.kyc_status || 'unverified',
@@ -1918,7 +1922,7 @@ app.post('/api/wallet/withdraw', auth, async (req, res) => {
     });
 
     notify(user.phone, 'Withdrawal Request Received', `Your withdrawal request for KES ${amt.toLocaleString()} is awaiting review.`, req.userId);
-    res.json({ balance: user.balance, reference: ref, fee, amount: amt, netPayout: amt, feePayable: 0, message: 'Withdrawal request received and awaiting review.' });
+    res.json({ balance: user.balance, reference: ref, fee, amount: amt, netPayout: amt, feePayable: 0, message: 'Withdrawal request submitted and awaiting review.' });
   } catch (e) { res.status(500).json({ error: 'Withdrawal failed' }); }
 });
 
