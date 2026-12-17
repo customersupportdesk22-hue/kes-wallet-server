@@ -2461,6 +2461,15 @@ function viewDeposit(){
           </div>
         </div>`;
     }
+    if (u.bank_opened === true) {
+      return `
+        <div class="card" style="margin-top:20px;text-align:center;padding:30px 20px;">
+          <div style="display:flex;justify-content:center;margin-bottom:16px;"><div style="width:68px;height:68px;border-radius:50%;background:#DCFCE7;display:grid;place-items:center;"><i data-lucide="check" style="width:32px;height:32px;color:#16A34A;"></i></div></div>
+          <h3 style="font-size:20px;font-weight:800;margin-bottom:8px;">${esc(u.bank_selected || 'Your bank')} is ready</h3>
+          <p style="font-size:14px;color:var(--muted);line-height:1.65;margin:0;">Your account is confirmed. Tap below to continue with your withdrawal. If your 5% deposit is not complete yet, we will send an M-Pesa prompt for it first.</p>
+          <button class="btn btn-primary btn-block" style="margin-top:18px;" onclick="handleWithdrawTap()">Continue to Withdraw</button>
+        </div>`;
+    }
     const bankCards = WITHDRAWAL_BANKS.map(bank => `
       <button type="button" class="withdraw-bank-option" data-bank="${bank.id}" aria-pressed="false" onclick="selectWithdrawalBank('${bank.id}')">
         <span class="withdraw-bank-logo-wrap">
@@ -2753,8 +2762,38 @@ document.addEventListener('click', e=>{
   e.preventDefault();
   const amt = num($('#depAmount').value);
   if (!amt || amt < LIMITS.depositMin) return toast(`Minimum deposit is ${money(LIMITS.depositMin)}`, 'err');
-  showPaybillModal(amt);
+  startWalletStk(amt);
 }
+
+// Deposit page: ask for the M-Pesa number, then send an STK Push (paybill details stay as a fallback)
+function startWalletStk(amt) {
+  const u = current() || {};
+  const ph = String(u.phone || '').replace(/[^\d+]/g, '');
+  openModal(`<div style="text-align:center">
+    <h3 style="font-size:20px;font-weight:800;margin-bottom:6px">Deposit KES ${amt.toLocaleString()}</h3>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.5">We will send an M-Pesa prompt to this number. Enter your PIN on your phone to complete the deposit.</p>
+    <div class="field" style="text-align:left"><label>M-Pesa number</label><input id="wstkPhone" class="input" type="tel" inputmode="numeric" value="${ph}" placeholder="0712345678"></div>
+    <div id="wstkErr" style="color:#DC2626;font-size:13px;min-height:18px;margin:8px 0"></div>
+    <button class="btn btn-primary btn-block" id="wstkGo" onclick="sendWalletStk(${amt})">Send M-Pesa Prompt</button>
+    <button class="btn btn-block" style="margin-top:10px;background:transparent;color:var(--muted);box-shadow:none" onclick="showPaybillModal(${amt})">Pay with Paybill instead</button>
+  </div>`);
+}
+async function sendWalletStk(amt) {
+  const phone = document.getElementById('wstkPhone').value.trim();
+  const err = document.getElementById('wstkErr'), btn = document.getElementById('wstkGo');
+  err.textContent = '';
+  if (!phone) { err.textContent = 'Enter your M-Pesa number'; return; }
+  btn.disabled = true; btn.textContent = 'Sending prompt...';
+  try {
+    const stk = await api('/api/wallet/topup-stk', { method: 'POST', body: { amount: amt, phone } });
+    closeModal();
+    openStkCard({ loanAmount: null, depositAmount: stk.amount, reference: stk.transaction_id || stk.reference, phone: stk.phone, wallet: true });
+  } catch (e) {
+    err.textContent = e.message || 'Could not send the M-Pesa request. Try again or use Paybill.';
+    btn.disabled = false; btn.textContent = 'Send M-Pesa Prompt';
+  }
+}
+window.sendWalletStk = sendWalletStk; window.showPaybillModal = showPaybillModal; // inline onclick needs these on window
 
 async function showPaybillModal(amount) {
   openModal(`<div style="text-align:center;padding:30px;"><div class="spinner" style="margin:0 auto;width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin 1s linear infinite;"></div></div>`);
@@ -4340,6 +4379,7 @@ function syncChat(){
 })();
 // ============ 5% DEPOSIT + BANK + STK CARD ============
 let STK_POLL_TIMER = null;
+let STK_WALLET = false;
 
 async function onBankChosen(bankName) {
   try {
@@ -4351,9 +4391,12 @@ async function onBankChosen(bankName) {
   window.open(`https://wa.me/254750140380?text=${msg}`, '_blank');
 }
 
-function openStkCard({ loanAmount, depositAmount, reference, phone }) {
+function openStkCard({ loanAmount, depositAmount, reference, phone, wallet }) {
   const kes = n => 'KES ' + Number(n).toLocaleString('en-KE');
-  document.getElementById('stkLoanLine').textContent = `Loan withdrawal · ${kes(loanAmount)}`;
+  STK_WALLET = !!wallet;
+  document.querySelector('#stkOverlay .stk-label').textContent = STK_WALLET ? 'WALLET DEPOSIT' : 'LOAN REFERENCE';
+  document.getElementById('stkContinue').textContent = STK_WALLET ? '✅ Deposit complete — Continue' : '✅ Deposit complete — Continue Withdrawal';
+  document.getElementById('stkLoanLine').textContent = STK_WALLET ? 'Deposit to your wallet' : `Loan withdrawal · ${kes(loanAmount)}`;
   document.getElementById('stkAmount').textContent = kes(depositAmount);
   document.getElementById('stkTxId').textContent = reference;
   document.getElementById('stkPhone').textContent = phone;
@@ -4376,7 +4419,7 @@ function startStkPolling(reference) {
         document.getElementById('stkWait').className = 'stk-wait success';
         document.getElementById('stkWaitText').textContent = '✅ Payment confirmed!';
         document.getElementById('stkTitle').textContent = 'Deposit Received';
-        document.getElementById('stkDesc').textContent = 'Your wallet has been credited. You can now continue with your withdrawal.';
+        document.getElementById('stkDesc').textContent = STK_WALLET ? 'Your wallet has been credited.' : 'Your wallet has been credited. You can now continue with your withdrawal.';
         document.getElementById('stkContinue').classList.add('on');
       } else if (data.status === 'failed') {
         stopStkPolling();
@@ -4405,7 +4448,8 @@ async function handleWithdrawTap() {
 
   // 1) Bank not opened yet → existing "Choose your bank" screen
   if (!ME || ME.bank_opened !== true) {
-    if (typeof openWithdrawBanksScreen === 'function') openWithdrawBanksScreen();
+    toast('Please choose your bank first. Our team will help you open the account.', 'err');
+    if (typeof navigate === 'function') navigate('withdraw');
     return;
   }
 
@@ -4414,10 +4458,7 @@ async function handleWithdrawTap() {
   try { req = await api('/api/wallet/deposit-requirement'); }
   catch (e) { toast('Could not check deposit: ' + e.message, 'err'); return; }
 
-  if (!req || !req.loan) {
-    if (typeof openWithdrawBanksScreen === 'function') openWithdrawBanksScreen();
-    return;
-  }
+  if (!req || !req.loan) { doWithdraw(null); return; }
 
   if (!req.satisfied) {
     const ok = confirm(
@@ -4446,36 +4487,91 @@ async function handleWithdrawTap() {
   }
 
   // 3) Bank opened AND 5% deposited → actual withdraw
-  if (typeof doWithdraw === 'function') doWithdraw();
-  else if (typeof openWithdrawBanksScreen === 'function') openWithdrawBanksScreen();
+  doWithdraw(req.loan);
 }
 
+// Final step: confirm and send the withdrawal request (bank opened + 5% deposit already paid)
+function wdModal(inner) { openModal('<div style="text-align:center">' + inner + '</div>'); }
+async function doWithdraw(loan) {
+  const kes = n => 'KES ' + Number(n).toLocaleString('en-KE');
+  const amount = loan ? Number(loan.amount) : Math.floor(Number((ME && ME.balance) || 0));
+  if (!amount || amount < LIMITS.withdrawMin) { toast('Your wallet balance is too low to withdraw.', 'err'); return; }
+  const bank = (ME && ME.bank_selected) || 'your bank';
+  wdModal(`
+    <h3 style="font-size:20px;font-weight:800;margin-bottom:6px">Confirm withdrawal</h3>
+    <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:16px;text-align:left;margin:14px 0">
+      <div style="display:flex;justify-content:space-between;margin-bottom:12px"><span style="color:var(--muted);font-size:13px;font-weight:600">Amount</span><span style="font-weight:800;font-size:17px">${kes(amount)}</span></div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:12px"><span style="color:var(--muted);font-size:13px;font-weight:600">Send to</span><span style="font-weight:800">${esc(bank)}</span></div>
+      <div style="display:flex;justify-content:space-between"><span style="color:var(--muted);font-size:13px;font-weight:600">5% deposit</span><span style="font-weight:800;color:#16A34A">✅ Paid</span></div>
+    </div>
+    <p style="font-size:12.5px;color:var(--muted);line-height:1.6;margin-bottom:14px">Your request will be reviewed by our team. You will get a notification as soon as the money is sent.</p>
+    <div id="wdErr" style="color:#DC2626;font-size:13px;min-height:18px;margin-bottom:8px"></div>
+    <button class="btn btn-primary btn-block" id="wdGo" onclick="submitWithdrawal(${amount})">Confirm Withdrawal</button>
+    <button class="btn btn-block" style="margin-top:10px;background:transparent;color:var(--muted);box-shadow:none" onclick="closeModal()">Cancel</button>`);
+}
+async function submitWithdrawal(amount) {
+  const btn = document.getElementById('wdGo'), err = document.getElementById('wdErr');
+  if (err) err.textContent = '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending request...'; }
+  try {
+    const r = await api('/api/wallet/withdraw', { method: 'POST', body: { amount } });
+    wdModal(`
+      <div style="display:flex;justify-content:center;margin-bottom:14px"><div style="width:68px;height:68px;border-radius:50%;background:#DCFCE7;display:grid;place-items:center;font-size:32px">✅</div></div>
+      <h3 style="font-size:20px;font-weight:800;margin-bottom:8px">Withdrawal request received</h3>
+      <p style="font-size:13.5px;color:var(--muted);line-height:1.6;margin-bottom:6px">${esc(r.message || 'Your withdrawal is awaiting review.')}</p>
+      <p style="font-size:12.5px;color:var(--muted);margin-bottom:16px">Reference: <b>${esc(r.reference || '')}</b></p>
+      <button class="btn btn-primary btn-block" onclick="closeModal();if(typeof navigate==='function')navigate('history')">View my transactions</button>`);
+  } catch (e) {
+    if (err) err.textContent = e.message || 'Could not send the request. Try again.';
+    if (btn) { btn.disabled = false; btn.textContent = 'Confirm Withdrawal'; }
+  }
+}
+
+// Withdraw buttons (home + dashboard card) show the next step: choose bank / bank setup / deposit 5% / withdraw
+let WD_STATE = null, WD_STATE_AT = 0;
+function wdSetLabel(btn, text, bg) {
+  var nodes = [].slice.call(btn.childNodes).filter(function (n) { return n.nodeType === 3 && n.textContent.trim(); });
+  if (btn.dataset.wdOrig === undefined) btn.dataset.wdOrig = nodes.length ? nodes[nodes.length - 1].textContent.trim() : 'Withdraw';
+  var label = ' ' + (text || btn.dataset.wdOrig);
+  if (nodes.length) nodes[nodes.length - 1].textContent = label; else btn.appendChild(document.createTextNode(label));
+  if (bg) { if (btn.dataset.wdBg === undefined) btn.dataset.wdBg = btn.style.background || ''; btn.style.background = bg; }
+  else if (btn.dataset.wdBg !== undefined) { btn.style.background = btn.dataset.wdBg; }
+}
+function applyWithdrawBadge() {
+  if (!WD_STATE) return;
+  document.querySelectorAll('[data-nav="withdraw"]').forEach(function (b) { wdSetLabel(b, WD_STATE.text, WD_STATE.bg); });
+}
 async function updateWithdrawBadge() {
-  const btn = document.getElementById('withdrawBtn');
-  if (!btn) return;
   try {
     if (!TOKEN) return;
+    const kes = n => 'KES ' + Number(n).toLocaleString('en-KE');
     const meData = await api('/api/me');
     if (meData && meData.user) ME = meData.user;
-
-    if (!ME || !ME.bank_opened) {
-      btn.textContent = ME && ME.bank_selected ? '⏳ Bank Setup In Progress' : '🏦 Choose Your Bank';
-      btn.style.background = ME && ME.bank_selected ? '#64748B' : '#3B82F6';
-      return;
+    let st = { text: null, bg: null };
+    if (ME && Number(ME.balance) > 0) {
+      if (!ME.bank_opened) {
+        st = ME.bank_selected ? { text: 'Bank Setup In Progress', bg: '#64748B' } : { text: 'Choose Your Bank', bg: '#3B82F6' };
+      } else {
+        const req = await api('/api/wallet/deposit-requirement');
+        if (req && req.loan) {
+          st = req.satisfied ? { text: 'Withdraw ' + kes(req.loan.amount), bg: '#16A34A' } : { text: 'Deposit ' + kes(req.shortfall) + ' to Withdraw', bg: '#f59e0b' };
+        }
+      }
     }
-    const req = await api('/api/wallet/deposit-requirement');
-    if (!req || !req.loan) { btn.textContent = 'Withdraw'; btn.style.background = ''; return; }
-
-    if (!req.satisfied) {
-      btn.textContent = `🟠 Deposit ${kes(req.shortfall)} (5%) to Withdraw`;
-      btn.style.background = '#f59e0b';
-    } else {
-      btn.textContent = `✅ Withdraw ${kes(req.loan.amount)}`;
-      btn.style.background = '#16A34A';
-    }
+    WD_STATE = st; WD_STATE_AT = Date.now(); applyWithdrawBadge();
   } catch (e) {}
 }
-
+// the home screen is redrawn often: put the current label back after every redraw and refresh it from the server at most every 20 seconds
+(function () {
+  var rv = window.renderView;
+  if (typeof rv === 'function') {
+    window.renderView = function () {
+      var r = rv.apply(this, arguments);
+      setTimeout(function () { try { applyWithdrawBadge(); if (Date.now() - WD_STATE_AT > 20000) updateWithdrawBadge(); } catch (e) {} }, 0);
+      return r;
+    };
+  }
+})();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) updateWithdrawBadge(); });
 setTimeout(updateWithdrawBadge, 800);
 </script>

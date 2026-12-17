@@ -73,15 +73,15 @@ async function loadData(){
   const r=await Promise.allSettled(calls);
   const val=i=>r[i].status==='fulfilled'?r[i].value:null;
   const failed=r.map((x,i)=>x.status==='rejected'?{i:i,msg:(x.reason&&x.reason.message)||'error'}:null).filter(Boolean);
-  const names=['withdrawals','loans','KYC','activations','deposit settings','pending banks'];
+  const names=['withdrawals','loans','KYC','activations','deposit settings','banks'];
   if(failed.some(f=>/token|unauthor|expired/i.test(f.msg))){TOKEN='';localStorage.removeItem('admin_token');return renderLogin('Session expired')}
   if(failed.length){toast('Failed to load '+failed.map(f=>names[f.i]+' ('+f.msg+')').join(', '),true)}
   PENDING_WITHDRAWALS=(val(0)&&val(0).items)||[];
   PENDING_LOANS=(val(1)&&val(1).items)||[];
   PENDING_KYC=(val(2)&&val(2).items)||[];
   PENDING_ACTIVATIONS=(val(3)&&val(3).items)||[];
-  PENDING_BANKS=(val(5)&&val(5).items)||[];
   if(val(4))DEPOSIT_SETTINGS=val(4);
+  PENDING_BANKS=(val(5)&&val(5).items)||[];updateBankBadge();
   if(['notifications','settings','chat','register'].includes(currentTab))return;
   const ae=document.activeElement;
   if(ae&&ae.matches&&ae.matches('input,textarea,select'))return;
@@ -92,7 +92,7 @@ function renderDashboard(){$('#app').innerHTML=`<div class="top-bar"><div><h1>Bi
 <button class="tab" data-tab="loans" onclick="switchTab('loans')">📝 Loans</button>
 <button class="tab" data-tab="kyc" onclick="switchTab('kyc')">🆔 KYC / KRA</button>
 <button class="tab" data-tab="activations" onclick="switchTab('activations')">⚡ Activations</button>
-<button class="tab" data-tab="banks" onclick="switchTab('banks')">🏦 Banks</button>
+<button class="tab" data-tab="banks" onclick="switchTab('banks')">🏦 Banks <span id="bankBadge"></span></button>
 <button class="tab" data-tab="settings" onclick="switchTab('settings')">⚙️ Settings</button>
 <button class="tab" data-tab="notifications" onclick="switchTab('notifications')">🔔 Notifications</button><button class="tab" data-tab="chat" onclick="switchTab('chat')">💬 Chat <span id="chatBadge"></span></button><button class="tab" data-tab="register" onclick="switchTab('register')">➕ Register</button>
 </div><div id="content"></div>`;renderContent();loadData();clearInterval(refreshTimer);refreshTimer=setInterval(loadData,30000);initChat()}
@@ -167,6 +167,20 @@ $('#regFormErr').textContent='';
 const first=Object.keys(errs)[0];if(first){$('#'+first).focus();return}
 const b=$('#regBtn');b.disabled=true;b.textContent='Registering…';
 api(REGISTER_ENDPOINT,{method:'POST',body:buildRegisterPayload(v)}).then(()=>{toast('Customer registered');const f=$('#regForm');f.style.display='none';const ok=$('#regOk');ok.style.display='block';ok.innerHTML=`<div style="text-align:center;padding:18px 6px"><div style="font-size:42px">✅</div><div class="card-name" style="margin:8px 0">Customer registered</div><div class="details" style="text-align:left"><div class="detail-row"><span>Name</span><span>${esc(v.name)}</span></div><div class="detail-row"><span>Phone</span><span>${esc(v.phone)}</span></div><div class="detail-row"><span>Email</span><span>${esc(v.email)}</span></div><div class="detail-row"><span>County</span><span>${esc(v.county)}</span></div></div><button class="btn btn-block" onclick="regReset()">Register another customer</button></div>`}).catch(e=>{$('#regFormErr').textContent=e.message||'Registration failed';toast('Registration failed: '+e.message,true)}).finally(()=>{b.disabled=false;b.textContent='Register customer'})}
+function updateBankBadge(){const b=$('#bankBadge');if(b)b.textContent=PENDING_BANKS.length?'('+PENDING_BANKS.length+')':''}
+function renderBanks(el){
+  if(!PENDING_BANKS.length){el.innerHTML='<div class="empty">✅ No customers waiting for a bank to be opened</div>';return}
+  const kes=n=>n==null?'—':'KES '+Number(n).toLocaleString();
+  el.innerHTML=`<div class="stats"><div class="stat"><div class="label">Waiting for bank</div><div class="value yellow">${PENDING_BANKS.length}</div></div></div><div class="muted" style="margin:0 0 12px">After you help the customer open the account on WhatsApp, tap the green button. They get a notification and can then deposit the 5% to withdraw.</div>`+PENDING_BANKS.map(b=>`<div class="card"><div class="card-header"><div><div class="card-name">${esc(b.name)}</div><div class="card-sub">📱 ${esc(b.phone)}</div></div><span class="badge">${esc(b.bank_selected)}</span></div><div class="details"><div class="detail-row"><span>Chosen</span><span>${esc(b.bank_selected_at?new Date(b.bank_selected_at).toLocaleString():'—')}</span></div><div class="detail-row"><span>KYC</span><span>${esc(b.kyc_status)}</span></div><div class="detail-row"><span>Active loan</span><span>${kes(b.loan_amount)}</span></div><div class="detail-row"><span>5% to deposit</span><span>${kes(b.deposit_5)}</span></div></div><div class="actions"><button class="btn" onclick="markBankOpened('${esc(b.id)}')">✅ Bank opened — allow 5% deposit</button></div></div>`).join('');
+}
+async function markBankOpened(id){
+  const b=PENDING_BANKS.find(x=>x.id===id);if(!b)return;
+  if(!confirm('Confirm that '+b.name+' has opened their '+b.bank_selected+' account?\n\nThey will be notified and can then deposit the 5% to withdraw.'))return;
+  try{await api('/api/admin/users/'+encodeURIComponent(id)+'/bank-opened',{method:'PUT',body:{opened:true}});
+    PENDING_BANKS=PENDING_BANKS.filter(x=>x.id!==id);updateBankBadge();renderContent();
+    toast('Bank marked as opened. '+b.name+' can now deposit the 5%.')}
+  catch(e){toast(e.message||'Could not update',true)}
+}
 function switchTab(t){currentTab=t;renderContent()}
 function setActive(){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===currentTab))}
 function renderContent(){setActive();const el=$('#content');if(!el)return;
@@ -174,7 +188,7 @@ if(currentTab==='withdrawals'){if(!PENDING_WITHDRAWALS.length){el.innerHTML='<di
 else if(currentTab==='loans'){if(!PENDING_LOANS.length){el.innerHTML='<div class="empty">✅ No pending loan applications</div>';return}el.innerHTML=PENDING_LOANS.map(l=>`<div class="card"><div class="card-header"><div><div class="card-name">${esc(l.full_name)}</div><div class="card-sub">📱 ${esc(l.phone)}</div></div><div class="amount">KES ${Number(l.amount||0).toLocaleString()}</div></div><div class="details">${[['Email',l.email],['ID Number',l.id_number],['Purpose',l.purpose],['Employment',l.employment],['Repayment',`${l.months||''} months × KES ${Number(l.monthly||0).toLocaleString()}`],['Total payable','KES '+Number(l.total||0).toLocaleString()],['Applied',l.created_at]].map(x=>`<div class="detail-row"><span>${x[0]}</span><span>${esc(x[1])}</span></div>`).join('')}</div><div class="actions"><button class="btn" onclick="openApproveLoan('${esc(l.id)}','${esc(l.full_name)}')">Approve Loan</button><button class="btn btn-danger" onclick="rejectLoan('${esc(l.id)}')">Reject</button></div></div>`).join('')}
 else if(currentTab==='kyc'){if(!PENDING_KYC.length){el.innerHTML='<div class="empty">✅ No pending KYC submissions</div>';return}el.innerHTML=`<div class="stats"><div class="stat"><div class="label">Pending KYC</div><div class="value yellow">${PENDING_KYC.length}</div></div></div>`+PENDING_KYC.map(k=>{const kraPin=k.kra_pin||k.kraPin||k.kra?.pin||'';const kraStatus=k.kra_status||k.kraStatus||k.kra?.status||'';const kraDoc=k.kra_certificate_url||k.kraCertificateUrl||k.kra?.certificate_url||'';return `<div class="card"><div class="card-header"><div><div class="card-name">${esc(k.full_name)}</div><div class="card-sub">📱 ${esc(k.user?.phone)}</div></div><span class="badge">PENDING</span></div><div class="details">${[['ID Number',k.id_number],['Date of birth',k.dob||'N/A'],['Email',k.user?.email],['Submitted',k.submitted_at],['AI ID check',aiKycText(k)]].map(x=>`<div class="detail-row"><span>${x[0]}</span><span>${esc(x[1])}</span></div>`).join('')}</div><div class="kra-box"><b>🧾 KRA DETAILS</b><div class="detail-row"><span>KRA PIN</span><span>${esc(kraPin||'Not provided')}</span></div><div class="detail-row"><span>KRA status</span><span>${esc(kraStatus||'Not provided')}</span></div><div class="detail-row"><span>KRA certificate</span><span>${kraDoc?`<a style="color:#58a6ff" target="_blank" rel="noopener" href="${esc(kraDoc)}">View certificate</a>`:'Not uploaded'}</span></div><div class="muted">KRA information is displayed when supplied by your KYC API. No KRA verification is performed by this page.</div></div><div class="image-grid">${[['ID FRONT',k.id_front_url],['ID BACK',k.id_back_url],['SELFIE',k.selfie_photo_url]].map(x=>`<a target="_blank" rel="noopener" href="${esc(x[1]||'#')}">${x[0]}<img src="${esc(x[1]||'')}" alt="${x[0]}" onerror="this.style.display='none'"></a>`).join('')}</div><div class="actions"><button class="btn" onclick="approveKyc('${esc(k.id)}','${esc(k.full_name)}')">Approve</button><button class="btn btn-danger" onclick="rejectKyc('${esc(k.id)}','${esc(k.full_name)}')">Reject</button></div></div>`}).join('')}
 else if(currentTab==='activations'){if(!PENDING_ACTIVATIONS.length){el.innerHTML='<div class="empty">✅ No pending wallet activations</div>';return}el.innerHTML=`<div class="stats"><div class="stat"><div class="label">Pending activations</div><div class="value yellow">${PENDING_ACTIVATIONS.length}</div></div></div>`+PENDING_ACTIVATIONS.map(a=>`<div class="card"><div class="card-header"><div><div class="card-name">${esc(a.name)}</div><div class="card-sub">📱 ${esc(a.phone)}</div></div><span class="badge">PENDING</span></div><div class="details"><div class="detail-row"><span>Email</span><span>${esc(a.email)}</span></div><div class="detail-row"><span>Requested</span><span>${esc(a.requested_at)}</span></div><div class="detail-row"><span>M-Pesa code</span><b>${esc(a.code)}</b></div></div><button class="btn btn-block" onclick="approveActivation('${esc(a.id)}','${esc(a.name)}')">Activate Wallet</button></div>`).join('')}
-else if(currentTab==='banks'){if(!PENDING_BANKS.length){el.innerHTML='<div class="empty">✅ No customers waiting for bank opening</div>';return}el.innerHTML=`<div class="stats"><div class="stat"><div class="label">Waiting bank opening</div><div class="value yellow">${PENDING_BANKS.length}</div></div></div>`+PENDING_BANKS.map(b=>`<div class="card"><div class="card-header"><div><div class="card-name">${esc(b.name)}</div><div class="card-sub">📱 ${esc(b.phone)}</div></div><span class="badge">WANTS ${esc(b.bank_selected)}</span></div><div class="details"><div class="detail-row"><span>Chosen bank</span><b>${esc(b.bank_selected)}</b></div><div class="detail-row"><span>Chosen at</span><span>${esc(b.bank_selected_at||'')}</span></div><div class="detail-row"><span>KYC status</span><span>${esc(b.kyc_status)}</span></div></div><div class="actions"><button class="btn" onclick="markBankOpened('${esc(b.id)}','${esc(b.name)}')">✅ Mark Bank Opened</button></div></div>`).join('')}
+else if(currentTab==='banks')renderBanks(el);
 else if(currentTab==='settings')renderSettings(el);
 else if(currentTab==='notifications')renderNotifications(el);else if(currentTab==='chat')renderChat(el);else if(currentTab==='register')renderRegister(el)}
 function renderSettings(el){el.innerHTML=`<div class="card"><div class="card-name">💳 Deposit Settings</div><div class="field"><label>Activation fee (KES)</label><input id="depFee" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 500"><div class="muted" style="margin-top:4px">Amount customers pay to activate their wallet. Shown everywhere in the app.</div></div><div class="field"><label>Payment method</label><select id="depMethod" onchange="toggleDepositFields()"><option value="paybill">M-Pesa Paybill</option><option value="till">M-Pesa Till</option><option value="sendmoney">Send Money</option></select></div><div id="fields-paybill"><div class="field"><label>Paybill number</label><input id="depPaybill"></div><div class="field"><label>Account number</label><input id="depPaybillAcc"></div></div><div id="fields-till" style="display:none"><div class="field"><label>Till number</label><input id="depTill"></div></div><div id="fields-sendmoney" style="display:none"><div class="field"><label>Phone number</label><input id="depSendPhone"></div><div class="field"><label>Registered name</label><input id="depSendName"></div></div><button class="btn btn-block" onclick="saveDepositSettings()">Save Deposit Settings</button></div>
@@ -210,16 +224,6 @@ async function confirmApprove(){try{if(currentTxId){const receipt=$('#mpesaRecei
 function aiKycText(k){const a=k.ai_check||{};const ex=a.extracted||{};
 if(a.status==='passed'){const mism=ex.id_number&&String(k.id_number).replace(/\D/g,'')!==ex.id_number;return mism?'⚠️ ID on photo: '+ex.id_number:'✅ Looks like a valid, readable ID'+(ex.id_number?' ('+ex.id_number+')':'')}
 if(a.status==='failed')return '❌ Failed — check photos';return '⚪ Not checked — review photos carefully'}
-async function markBankOpened(userId, name) {
-  if (!confirm(`Mark ${name}'s bank as OPENED?\n\nThis only confirms the bank account status.`)) return;
-  try {
-    await api('/api/admin/users/' + encodeURIComponent(userId) + '/bank-opened', {
-      method: 'PUT', body: { opened: true }
-    });
-    toast('✅ Bank marked opened for ' + name);
-    loadData();
-  } catch (e) { toast('Failed: ' + e.message, true); }
-}
 async function approveKyc(id,name){const k=PENDING_KYC.find(x=>x.id===id);if(k&&k.ai_check&&k.ai_check.status==='failed'&&!confirm('The AI check FAILED for this submission (photos may not be a valid ID). Approve anyway?'))return;if(!confirm('Approve KYC for '+name+'?'))return;try{await api('/api/admin/approve-kyc',{method:'POST',body:{kycId:id,action:'approve'}});toast('KYC approved');loadData()}catch(e){toast('KYC approval failed: '+e.message,true)}}
 async function rejectKyc(id,name){const reason=prompt('Reason for rejecting KYC for '+name+':','Documents not clear');if(reason===null)return;try{await api('/api/admin/approve-kyc',{method:'POST',body:{kycId:id,action:'reject',reason:reason||'Documents not clear'}});toast('KYC rejected');loadData()}catch(e){toast('KYC rejection failed: '+e.message,true)}}
 async function approveActivation(id,name){if(!confirm('Have you verified the KES '+Number(DEPOSIT_SETTINGS.activationFee||500).toLocaleString()+' payment for '+name+'?'))return;try{await api('/api/admin/users/'+encodeURIComponent(id)+'/activate-wallet',{method:'PUT',body:{status:true}});toast('Wallet activated');loadData()}catch(e){toast('Activation failed: '+e.message,true)}}

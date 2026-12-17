@@ -2,7 +2,7 @@
 // broadcast every notification to ALL subscribers.
 
 // --- YOUR EXISTING PWA CACHE CODE ---
-const CACHE_NAME = 'biashara-v63'; // Bumped: returning customers see Sign in
+const CACHE_NAME = 'biashara-v64'; // Bumped: returning customers see Sign in
 const URLS_TO_CACHE = [
   '/',
   '/index.html',
@@ -56,6 +56,20 @@ self.addEventListener('fetch', (event) => {
 
   // Skip external origins (i.ibb.co images, etc.)
   if (url.origin !== self.location.origin) return;
+
+  // Pages (HTML): NETWORK FIRST so a new deploy shows straight away; the cache is only the offline fallback
+  if (event.request.mode === 'navigate' || url.pathname === '/' || /\.html$/.test(url.pathname)) {
+    event.respondWith(
+      fetch(event.request).then((response) => {
+        if (response && response.status === 200 && !response.redirected) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return response;
+      }).catch(() => caches.match(event.request).then((c) => c || caches.match('/index.html')))
+    );
+    return;
+  }
 
   // Cache-first strategy for everything else
   event.respondWith(
