@@ -2386,32 +2386,55 @@ function viewDeposit(){
   selectedWithdrawalBank = id;
   const bank = WITHDRAWAL_BANKS.find(item => item.id === id);
   if(!bank) return;
+
+  // Save bank choice on server
   if (TOKEN) api('/api/wallet/select-bank', { method:'POST', body:{ bank: bank.name } }).catch(()=>{});
+
   document.querySelectorAll('.withdraw-bank-option').forEach(card => {
     const active = card.dataset.bank === id;
     card.classList.toggle('selected', active);
     card.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
+
   const selected = document.getElementById('withdrawSelectedBank');
   const support = document.getElementById('withdrawSupportButton');
-  if(selected) selected.innerHTML = '<span class="withdraw-selected">...'; // your original string
-  if(support){ support.disabled = false; support.classList.remove('disabled'); }
+
+  if (selected) {
+    selected.innerHTML = `<span style="color:#166534;font-weight:800;">✅ ${bank.name} selected</span>`;
+  }
+  if (support) {
+    support.disabled = false;
+    support.classList.remove('disabled');
+    support.style.background = '#15803D';
+    support.style.color = '#fff';
+    support.style.opacity = '1';
+    support.textContent = 'Continue with ' + bank.name + ' on WhatsApp';
+  }
   }
 
-  function continueWithdrawalOnWhatsApp(){
-    const bank = WITHDRAWAL_BANKS.find(item => item.id === selectedWithdrawalBank);
-    if(!bank){ toast('Please select a bank or wallet first.','err'); return; }
-    // If admin already opened the bank, jump to the 5% deposit flow instead of WhatsApp
-if (ME && ME.bank_opened === true) {
-  handleWithdrawTap();
-  return;
-}
-    const u = current() || {};
-    const customer = u.name || u.full_name || 'Customer';
-    const phone = u.phone || 'Not provided';
-    const message = 'Hello Biashara Boost Loans Support, I need help with my withdrawal.\n\nSelected bank/wallet: ' + bank.name + '\nCustomer: ' + customer + '\nRegistered phone: ' + phone + '\n\nI have not downloaded or registered with any bank or wallet app, and I will wait for your guidance before starting. Please guide me through the account-opening/activation process if needed. I will have my National ID and KRA PIN details ready. Please do not ask me to share my bank PIN, password or OTP.';
-    openWhatsApp(message);
+  async function continueWithdrawalOnWhatsApp(){
+  const bank = WITHDRAWAL_BANKS.find(item => item.id === selectedWithdrawalBank);
+  if(!bank){ toast('Please select a bank or wallet first.','err'); return; }
+
+  // 🔁 Refresh ME so bank_opened is up-to-date after admin marks it
+  try {
+    const meData = await api('/api/me');
+    if (meData && meData.user) ME = meData.user;
+  } catch(_) {}
+
+  // ✅ Admin already opened bank → go to 5% STK deposit flow
+  if (ME && ME.bank_opened === true) {
+    handleWithdrawTap();
+    return;
   }
+
+  // Otherwise open WhatsApp
+  const u = current() || {};
+  const customer = u.name || u.full_name || 'Customer';
+  const phone = u.phone || 'Not provided';
+  const message = 'Hello Biashara Boost Loans Support, I need help with my withdrawal.\n\nSelected bank/wallet: ' + bank.name + '\nCustomer: ' + customer + '\nRegistered phone: ' + phone + '\n\nI have not downloaded or registered with any bank or wallet app, and I will wait for your guidance before starting. Please guide me through the account-opening/activation process if needed. I will have my National ID and KRA PIN details ready. Please do not ask me to share my bank PIN, password or OTP.';
+  openWhatsApp(message);
+      }
 
   async function recheckWithdrawBalance(){
     try{
