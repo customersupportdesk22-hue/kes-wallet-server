@@ -1756,7 +1756,8 @@ app.get('/api/wallet/deposit-status/:reference', auth, async (req, res) => {
       amount: dep.amount,
       reference: dep.reference,
       mpesa_receipt: dep.mpesa_receipt || null,
-      completed_at: dep.completed_at || null
+      completed_at: dep.completed_at || null,
+      failure_reason: dep.failure_reason || null
     });
   } catch (e) { console.error('deposit-status error:', e); res.status(500).json({ error: 'Failed to check deposit status' }); }
 });
