@@ -290,7 +290,7 @@ async function getWalletPaymentProvider() {
 async function getPesaFluxWalletReference(reference) {
   const doc = await settings.findOne({ key: 'pesaflux_wallet_account_reference' });
   const accountReference = String(doc && doc.accountReference || '').trim();
-  return accountReference ? accountReference + '-' + String(reference) : String(reference);
+  return accountReference || String(reference);
 }
 
 async function initiateWalletStk({ phone, amount, reference, provider }) {
