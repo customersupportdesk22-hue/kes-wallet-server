@@ -729,7 +729,7 @@ body.bp-banner #waFab{bottom:236px}
       <div class="stk-txrow" id="stkTxRow" style="display:none">Transaction ID: <span id="stkTxId">-</span></div>
       <button type="button" class="stk-primary" id="stkPrimary"></button>
       <button type="button" class="stk-link" id="stkSecondary"></button>
-      <div class="stk-note">Secured by HashBack &middot; M-Pesa. Check your M-Pesa balance first and never share your PIN. A receipt is sent by SMS and appears in your Inbox.</div>
+      <div class="stk-note" id="stkProviderNote">Secure M-Pesa payment. Check your M-Pesa balance first and never share your PIN. A receipt is sent by SMS and appears in your Inbox.</div>
       <div id="stkWhy" style="display:none;text-align:left;background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin:16px 0 4px"></div>
     </div>
   </div>
@@ -4440,6 +4440,8 @@ async function stkSend() {
     const stk = STK.wallet
       ? await api('/api/wallet/topup-stk', { method: 'POST', body: { amount: STK.amount, phone: raw } })
       : await api('/api/wallet/deposit-stk', { method: 'POST', body: { phone: raw } });
+    const providerNote = stkEl('stkProviderNote');
+    if (providerNote) providerNote.textContent = (String(stk.provider || '').toLowerCase() === 'pesaflux' ? 'Secured by PesaFlux' : String(stk.provider || '').toLowerCase() === 'hashpay' ? 'Secured by HashBack' : 'Secure M-Pesa payment') + ' · M-Pesa. Check your M-Pesa balance first and never share your PIN. A receipt is sent by SMS and appears in your Inbox.';
     if (stk && stk.satisfied) { stkSuccess(); return; }
     STK.phone = stk.phone || raw; STK.reference = stk.transaction_id || stk.reference;
     if (stk.amount) { STK.amount = Number(stk.amount); stkEl('stkAmount').textContent = stkKes(STK.amount); }
