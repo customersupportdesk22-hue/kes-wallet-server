@@ -287,6 +287,12 @@ async function getWalletPaymentProvider() {
   return doc && doc.provider === 'pesaflux' ? 'pesaflux' : 'hashpay';
 }
 
+async function getPesaFluxWalletReference(reference) {
+  const doc = await settings.findOne({ key: 'pesaflux_wallet_account_reference' });
+  const accountReference = String(doc && doc.accountReference || '').trim();
+  return accountReference ? accountReference + '-' + String(reference) : String(reference);
+}
+
 async function initiateWalletStk({ phone, amount, reference, provider }) {
   if (provider === 'pesaflux') {
     const apiKey = process.env.PESAFLUX_API_KEY;
@@ -295,7 +301,7 @@ async function initiateWalletStk({ phone, amount, reference, provider }) {
     const msisdn = normalizePhone(phone);
     const response = await fetch('https://api.pesaflux.co.ke/v1/initiatestk', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ api_key: apiKey, email, amount: String(Number(amount)), msisdn, reference: String(reference) })
+      body: JSON.stringify({ api_key: apiKey, email, amount: String(Number(amount)), msisdn, reference: await getPesaFluxWalletReference(reference) })
     });
     const data = await response.json().catch(() => ({}));
     const requestId = data.transaction_request_id || data.transactionRequestId;
@@ -2087,6 +2093,25 @@ app.put('/api/admin/settings/wallet-payment-provider', auth, async (req, res) =>
     await settings.updateOne({ key: 'wallet_payment_provider' }, { $set: { provider, updated_at: new Date(), updated_by: admin._id.toString() } }, { upsert: true });
     res.json({ ok: true, provider });
   } catch (e) { res.status(500).json({ error: 'Failed to save wallet payment provider' }); }
+});
+
+app.get('/api/admin/settings/pesaflux-account-reference', auth, async (req, res) => {
+  try {
+    const admin = await getUserById(req.userId);
+    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+    const doc = await settings.findOne({ key: 'pesaflux_wallet_account_reference' });
+    res.json({ accountReference: doc && doc.accountReference ? doc.accountReference : '' });
+  } catch (e) { res.status(500).json({ error: 'Failed to load PesaFlux account reference' }); }
+});
+app.put('/api/admin/settings/pesaflux-account-reference', auth, async (req, res) => {
+  try {
+    const admin = await getUserById(req.userId);
+    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+    const accountReference = String(req.body.accountReference || '').trim();
+    if (accountReference.length > 40 || /[^a-zA-Z0-9._-]/.test(accountReference)) return res.status(400).json({ error: 'Use up to 40 letters, numbers, dots, underscores or hyphens.' });
+    await settings.updateOne({ key: 'pesaflux_wallet_account_reference' }, { $set: { accountReference, updated_at: new Date(), updated_by: admin._id.toString() } }, { upsert: true });
+    res.json({ ok: true, accountReference });
+  } catch (e) { res.status(500).json({ error: 'Failed to save PesaFlux account reference' }); }
 });
 
 app.get('/api/settings/deposit', async (req, res) => {
