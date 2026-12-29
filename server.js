@@ -282,6 +282,60 @@ async function checkHashPayStatus(checkoutId) {
   return await res.json();
 }
 
+async function getWalletPaymentProvider() {
+  const doc = await settings.findOne({ key: 'wallet_payment_provider' });
+  return doc && doc.provider === 'pesaflux' ? 'pesaflux' : 'hashpay';
+}
+
+async function initiateWalletStk({ phone, amount, reference, provider }) {
+  if (provider === 'pesaflux') {
+    const apiKey = process.env.PESAFLUX_API_KEY;
+    const email = process.env.PESAFLUX_EMAIL;
+    if (!apiKey || !email) throw new Error('PesaFlux not configured. Add PESAFLUX_API_KEY and PESAFLUX_EMAIL in Render.');
+    const msisdn = normalizePhone(phone);
+    const response = await fetch('https://api.pesaflux.co.ke/v1/initiatestk', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api_key: apiKey, email, amount: String(Number(amount)), msisdn, reference: String(reference) })
+    });
+    const data = await response.json().catch(() => ({}));
+    const requestId = data.transaction_request_id || data.transactionRequestId;
+    const accepted = String(data.success || '') === '200' || data.success === true || Number(data.ResponseCode) === 0;
+    if (!response.ok || !accepted || !requestId) throw new Error(data.message || data.massage || data.ResponseDescription || 'PesaFlux STK request failed');
+    return { provider: 'pesaflux', request_id: String(requestId), response: data };
+  }
+  const hp = await initiateHashPayStk({ phone, amount, reference });
+  return { provider: 'hashpay', request_id: hp.checkout_id || hp.CheckoutRequestID || null, response: hp };
+}
+
+async function checkWalletStkStatus(dep) {
+  if (dep.provider === 'pesaflux') {
+    const apiKey = process.env.PESAFLUX_API_KEY;
+    const email = process.env.PESAFLUX_EMAIL;
+    if (!apiKey || !email || !dep.provider_request_id) throw new Error('PesaFlux status check is not configured');
+    const res = await fetch('https://api.pesaflux.co.ke/v1/transactionstatus', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api_key: apiKey, email, transaction_request_id: dep.provider_request_id })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error('PesaFlux status request failed');
+    const status = String(data.TransactionStatus || data.status || data.transaction_status || '').toLowerCase();
+    const code = data.TransactionCode !== undefined ? String(data.TransactionCode) : (data.ResponseCode !== undefined ? String(data.ResponseCode) : '');
+    const success = ['completed', 'success', 'successful', 'paid'].includes(status) && (!code || code === '0' || code === '200');
+    const failed = ['failed', 'cancelled', 'canceled', 'rejected', 'expired', 'timeout'].includes(status) || (code && !['0', '200'].includes(code));
+    return { success, failed, receipt: data.TransactionReceipt || null, amount: Number(data.TransactionAmount || 0), phone: data.Msisdn || null, raw: data };
+  }
+  const data = await checkHashPayStatus(dep.provider_request_id || dep.checkout_id);
+  const st = String(data.status || data.ResultCode || data.ResponseCode || '').toLowerCase();
+  return {
+    success: st === 'success' || st === '0',
+    failed: ['failed', 'cancelled', 'canceled', 'timeout', 'expired', 'rejected', '1', '1032', '1037', '2001'].includes(st),
+    receipt: data.TransactionReceipt || data.receipt || null,
+    amount: Number(data.amount || data.TransactionAmount || 0),
+    phone: data.Msisdn || data.msisdn || null,
+    raw: data
+  };
+}
+
 let db, users, txs, loans, notifications, kyc, settings, signupCodes,walletDeposits;
 
 async function connectDB() {
@@ -1718,22 +1772,25 @@ app.post('/api/wallet/deposit-stk', auth, async (req, res) => {
     }
 
     const reference = 'DEP' + Date.now().toString().slice(-8) + Math.floor(Math.random() * 90 + 10);
-    const hp = await initiateHashPayStk({ phone: cleanPhone, amount: shortfall, reference });
+    const provider = await getWalletPaymentProvider();
+    const payment = await initiateWalletStk({ phone: cleanPhone, amount: shortfall, reference, provider });
 
     await walletDeposits.insertOne({
       user_id: req.userId, loan_id: loan._id.toString(), amount: shortfall,
-      reference, phone: cleanPhone, status: 'pending',
-      checkout_id: hp.checkout_id || hp.CheckoutRequestID || null,
-      hashpay_response: hp, created_at: new Date()
+      reference, phone: cleanPhone, status: 'pending', provider,
+      provider_request_id: payment.request_id,
+      checkout_id: provider === 'hashpay' ? payment.request_id : null,
+      provider_response: payment.response, created_at: new Date()
     });
 
     res.json({
       ok: true,
+      provider,
       message: `Enter M-Pesa PIN to deposit KES ${shortfall.toLocaleString('en-KE')} (5% of your loan).`,
       amount: shortfall,
       reference,
       transaction_id: reference,
-      checkout_id: hp.checkout_id || hp.CheckoutRequestID || null,
+      checkout_id: payment.request_id,
       phone: cleanPhone
     });
   } catch (e) { console.error('deposit-stk error:', e); res.status(500).json({ error: 'Could not send M-Pesa request: ' + e.message }); }
@@ -1745,32 +1802,38 @@ app.get('/api/wallet/deposit-status/:reference', auth, async (req, res) => {
     const dep = await walletDeposits.findOne({ user_id: req.userId, reference: req.params.reference });
     if (!dep) return res.status(404).json({ error: 'Deposit not found' });
 
-    if (dep.status === 'pending' && dep.checkout_id) {
+    if (dep.status === 'pending' && (dep.provider_request_id || dep.checkout_id)) {
       try {
-        const hp = await checkHashPayStatus(dep.checkout_id);
-        const st = hp.status || hp.ResultCode || hp.ResponseCode;
-        const stl = String(st).toLowerCase();
-        const okStatus = stl === 'success' || stl === '0';
-        const badStatus = ['failed', 'cancelled', 'canceled', 'timeout', 'expired', 'rejected', '1', '1032', '1037', '2001'].includes(stl);
-        if (okStatus) {
-          const upd = await walletDeposits.updateOne(
-            { _id: dep._id, status: 'pending' },
-            { $set: { status: 'completed', completed_at: new Date(),
-                      mpesa_receipt: hp.TransactionReceipt || hp.receipt || null,
-                      paid_amount: Number(hp.amount || dep.amount) } }
-          );
-          if (upd.modifiedCount) {
-            await users.updateOne({ _id: new ObjectId(dep.user_id) }, { $inc: { balance: dep.amount } });
-            await txs.insertOne(depositTxDoc(dep, hp.TransactionReceipt || hp.receipt));
-            notifyDepositCredited(dep);
+        const verified = await checkWalletStkStatus(dep);
+        if (verified.success) {
+          // Credit only when the provider confirms the expected amount and, when returned, the paying phone.
+          if ((verified.amount && verified.amount !== Number(dep.amount)) ||
+              (verified.phone && normalizePhone(verified.phone) !== normalizePhone(dep.phone))) {
+            await walletDeposits.updateOne({ _id: dep._id, status: 'pending' }, {
+              $set: { status: 'review', review_reason: 'Provider amount or phone did not match this deposit.', provider_status: verified.raw, updated_at: new Date() }
+            });
+            dep.status = 'review';
+          } else {
+            const upd = await walletDeposits.updateOne(
+              { _id: dep._id, status: 'pending' },
+              { $set: { status: 'completed', completed_at: new Date(),
+                        mpesa_receipt: verified.receipt,
+                        paid_amount: verified.amount || Number(dep.amount),
+                        provider_status: verified.raw } }
+            );
+            if (upd.modifiedCount) {
+              await users.updateOne({ _id: new ObjectId(dep.user_id) }, { $inc: { balance: dep.amount } });
+              await txs.insertOne(depositTxDoc(dep, verified.receipt));
+              notifyDepositCredited(dep);
+            }
+            dep.status = 'completed';
           }
-          dep.status = 'completed';
-        } else if (badStatus) {
+        } else if (verified.failed) {
           await walletDeposits.updateOne({ _id: dep._id, status: 'pending' },
-            { $set: { status: 'failed', failed_at: new Date(), failure_reason: String(st) } });
+            { $set: { status: 'failed', failed_at: new Date(), failure_reason: 'Provider reported payment was not completed.', provider_status: verified.raw } });
           dep.status = 'failed';
         }
-      } catch (e) { /* keep DB state */ }
+      } catch (e) { console.error('wallet deposit status check failed:', e.message); }
     }
 
     res.json({
@@ -1864,12 +1927,15 @@ app.post('/api/wallet/topup-stk', auth, async (req, res) => {
     if (old) await walletDeposits.updateMany({ user_id: req.userId, kind: 'wallet', status: 'pending' }, { $set: { status: 'expired', expired_at: new Date() } });
 
     const reference = 'DEP' + Date.now().toString().slice(-8) + Math.floor(Math.random() * 90 + 10);
-    const hp = await initiateHashPayStk({ phone: cleanPhone, amount, reference });
+    const provider = await getWalletPaymentProvider();
+    const payment = await initiateWalletStk({ phone: cleanPhone, amount, reference, provider });
     await walletDeposits.insertOne({
-      user_id: req.userId, kind: 'wallet', amount, reference, phone: cleanPhone, status: 'pending',
-      checkout_id: hp.checkout_id || hp.CheckoutRequestID || null, hashpay_response: hp, created_at: new Date()
+      user_id: req.userId, kind: 'wallet', amount, reference, phone: cleanPhone, status: 'pending', provider,
+      provider_request_id: payment.request_id,
+      checkout_id: provider === 'hashpay' ? payment.request_id : null,
+      provider_response: payment.response, created_at: new Date()
     });
-    res.json({ ok: true, message: `Enter your M-Pesa PIN to deposit KES ${amount.toLocaleString('en-KE')}.`, amount, reference, transaction_id: reference, phone: cleanPhone });
+    res.json({ ok: true, provider, message: `Enter your M-Pesa PIN to deposit KES ${amount.toLocaleString('en-KE')}.`, amount, reference, transaction_id: reference, checkout_id: payment.request_id, phone: cleanPhone });
   } catch (e) { console.error('topup-stk error:', e); res.status(500).json({ error: 'Could not send M-Pesa request: ' + e.message }); }
 });
 
@@ -1998,6 +2064,30 @@ app.post('/api/wallet/buy-airtime', auth, async (req, res) => {
 });
 
 // ============ ADMIN SETTINGS & FEATURES ============
+
+app.get('/api/admin/settings/wallet-payment-provider', auth, async (req, res) => {
+  try {
+    const admin = await getUserById(req.userId);
+    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+    res.json({ provider: await getWalletPaymentProvider() });
+  } catch (e) { res.status(500).json({ error: 'Failed to load wallet payment provider' }); }
+});
+app.put('/api/admin/settings/wallet-payment-provider', auth, async (req, res) => {
+  try {
+    const admin = await getUserById(req.userId);
+    if (!admin || admin.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+    const provider = String(req.body.provider || '').toLowerCase();
+    if (!['hashpay', 'pesaflux'].includes(provider)) return res.status(400).json({ error: 'Choose HashPay or PesaFlux' });
+    if (provider === 'pesaflux' && (!process.env.PESAFLUX_API_KEY || !process.env.PESAFLUX_EMAIL)) {
+      return res.status(400).json({ error: 'PesaFlux credentials are missing in Render environment variables.' });
+    }
+    if (provider === 'hashpay' && (!process.env.HASHPAY_API_KEY || !process.env.HASHPAY_ACCOUNT_ID)) {
+      return res.status(400).json({ error: 'HashPay credentials are missing in Render environment variables.' });
+    }
+    await settings.updateOne({ key: 'wallet_payment_provider' }, { $set: { provider, updated_at: new Date(), updated_by: admin._id.toString() } }, { upsert: true });
+    res.json({ ok: true, provider });
+  } catch (e) { res.status(500).json({ error: 'Failed to save wallet payment provider' }); }
+});
 
 app.get('/api/settings/deposit', async (req, res) => {
   try {
